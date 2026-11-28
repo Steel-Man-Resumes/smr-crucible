@@ -1,19 +1,17 @@
 import type { EnrichmentTask, ProviderCtx, ProviderResult, EnrichmentProvider } from './types';
 import { jsearchProvider } from './jsearch';
-import { perplexityProvider } from './perplexity';
 
 /** Provider priority: maps task type to ordered provider list */
 const PROVIDER_PRIORITY: Record<string, string[]> = {
   'discover_jobs':            ['jsearch'],
-  'discover_employers':       ['jsearch', 'perplexity'],
-  'enrich_employer_contacts': ['perplexity'],
-  'market_salary':            ['jsearch', 'perplexity'],
-  'local_resources':          ['perplexity'],
+  'discover_employers':       ['jsearch'],
+  'enrich_employer_contacts': [], // Perplexity removed 2026-11-27 (Troy); no provider
+  'market_salary':            ['jsearch'],
+  'local_resources':          [], // Perplexity removed 2026-11-27 (Troy); no provider
 };
 
 const PROVIDERS: Record<string, EnrichmentProvider> = {
   jsearch: jsearchProvider,
-  perplexity: perplexityProvider,
 };
 
 /**
