@@ -198,12 +198,12 @@ describe("routes", () => {
     for (const f of ["app/api/lanes/route.ts", "app/api/lanes/[id]/route.ts", "app/api/lanes/intro/route.ts"]) {
       assert.doesNotMatch(read(f), /DELETE|export async function DELETE/, f);
     }
-    const del = read("app/api/user/delete-data/route.ts");
+    const del = read("../../packages/core/src/eraseUserData.ts");
     const artifacts = del.indexOf('"DELETE FROM refinery_artifact');
     const lanes = del.indexOf('"DELETE FROM career_lane');
     assert.ok(artifacts > 0 && lanes > artifacts, "artifacts go first, then the lanes they point at");
-    assert.match(del, /queryAsUser\(userId, "DELETE FROM career_lane/);
-    assert.match(del, /queryAsUser\(userId, "DELETE FROM lane_tool_intro/);
+    assert.match(del, /runAsUser\(userId,/);
+    assert.match(del, /DELETE FROM lane_tool_intro WHERE user_id = \$1/);
   });
   it("new work goes only into the person's own open lane, refused otherwise", () => {
     const post = read("app/api/artifacts/route.ts");

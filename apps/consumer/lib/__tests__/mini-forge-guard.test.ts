@@ -187,10 +187,9 @@ describe("answers never depend on the PIN (L3) and a plan loads once (L4)", () =
   });
 
   it("r3 R3-1: deleting data or the account expires and empties the plans that person loaded", () => {
-    const lib = code(read("lib", "tablet-session.ts"));
-    assert.match(lib, /SET expires_at = now\(\), forge_output = NULL, forge_intake = '\{\}'::jsonb\s+WHERE imported_by = \$1/);
-    const del = code(read("app", "api", "user", "delete-data", "route.ts"));
-    const expireAt = del.indexOf("expireImportedPlans(userId)");
+    const del = code(read("..", "..", "packages", "core", "src", "eraseUserData.ts"));
+    assert.match(del, /SET expires_at = now\(\), forge_output = NULL, forge_intake = '\{\}'::jsonb\s+WHERE imported_by = \$1/);
+    const expireAt = del.indexOf("UPDATE tablet_session");
     const accountAt = del.indexOf('DELETE FROM users WHERE id = $1');
     assert.ok(expireAt > 0 && expireAt < accountAt, "before the account row goes (imported_by would turn NULL)");
   });

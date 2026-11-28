@@ -150,8 +150,8 @@
   },
   "deleteData": {
     "requirementsError": "We couldn't check the confirmation this account needs. Try again.",
-    "notFinished": "Deletion did not finish. You can retry; some data may already have been removed.",
-    "unconfirmed": "We couldn't confirm whether deletion finished. You can retry; some data may already have been removed.",
+    "notFinished": "Deletion did not finish. Please try again.",
+    "unconfirmed": "We couldn't confirm whether deletion finished. Check your account before trying again.",
     "accountDeleted": "Your account was deleted.",
     "dataDeleted": "Your data was deleted. Your login stays.",
     "signOutFailed": "Sign-out did not finish. You do not need to delete again.",

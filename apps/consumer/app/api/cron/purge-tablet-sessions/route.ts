@@ -18,7 +18,7 @@
  * lives in vercel.json.
  */
 import { NextResponse } from "next/server";
-import { query } from "@crucible/core";
+import { query, recordCronRun } from "@crucible/core";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
@@ -37,12 +37,14 @@ export async function GET(request: Request) {
            OR (claimed_at IS NOT NULL AND claimed_at < NOW() - INTERVAL '30 days')
         RETURNING id`
     );
+    await recordCronRun("purge-tablet-sessions", true);
     return NextResponse.json({
       ok: true,
       purged: purged.length,
       checked_at: new Date().toISOString(),
     });
   } catch (err: any) {
+    await recordCronRun("purge-tablet-sessions", false);
     console.error("[cron/purge-tablet-sessions] failed:", err?.message || err);
     return NextResponse.json(
       { ok: false, error: "tablet session purge failed" },

@@ -137,7 +137,6 @@ describe("every Refinery reader uses the accessor", () => {
     [join("app", "(auth)", "login", "page.tsx")]: "sign-up offer (asks yes/no) and the dev reset list",
     [join("app", "(dashboard)", "RefineryShell.tsx")]: "the sync and its 'Is it yours?' card, plus the sign-out clean",
     [join("app", "api", "user", "export-data", "route.ts")]: "server SQL on the forge_session database table, not browser storage",
-    [join("app", "api", "user", "delete-data", "route.ts")]: "server SQL on the forge_session database table, not browser storage",
     [join("lib", "forge-persist.ts")]: "server doc comment naming the forge_session database table",
     // fix/s3-accounts (merged 2026-10-08):
     [join("components", "forge", "ForgeAccountBar.tsx")]: "the sign-out clean's removal list (never reads the run)",

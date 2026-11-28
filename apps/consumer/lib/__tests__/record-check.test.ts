@@ -568,8 +568,8 @@ test("storage: 50 saved checks is the cap, with a friendly message (F10)", async
 test("storage: export and delete-my-data both cover saved record checks", () => {
   const exp = readFileSync(join(APP, "app/api/user/export-data/route.ts"), "utf8");
   assert.match(exp, /const \{ checks, unreadable \} = await exportRecordChecks\(userId\)/);
-  const del = readFileSync(join(APP, "app/api/user/delete-data/route.ts"), "utf8");
-  assert.match(del, /await deleteAllRecordChecks\(userId\);/);
+  const del = readFileSync(join(APP, "../../packages/core/src/eraseUserData.ts"), "utf8");
+  assert.match(del, /RECORD_CHECK_DELETE_ALL_SQL,/);
   // The export boxes live in lib/export-plan.ts since 2026-10-24; the page renders them.
   assert.match(readFileSync(join(APP, "lib/export-plan.ts"), "utf8"), /key: 'record_check'/);
   assert.match(readFileSync(join(APP, "app/(dashboard)/dashboard/settings/page.tsx"), "utf8"), /EXPORT_BOXES/);

@@ -4,6 +4,7 @@
   "framework": "nextjs",
   "installCommand": "npm install",
   "crons": [
+    { "path": "/api/cron/account-retention", "schedule": "45 4 * * *" },
     { "path": "/api/cron/sync-tracking", "schedule": "0 8 * * *" },
     { "path": "/api/cron/voice-reconcile", "schedule": "0 * * * *" },
     { "path": "/api/cron/deletion-retry", "schedule": "0 * * * *" },

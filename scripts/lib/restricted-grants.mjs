@@ -17,6 +17,7 @@ export const APP_ROLE = "smr_app";
 
 /** table -> the ONLY privileges the app role may hold on it. */
 export const RESTRICTED_GRANTS = {
+  retention_org_request: [],
   org_audit: ["SELECT"],
   platform_admin: ["SELECT"],
   // Membership is created by smr_redeem_code and never edited. DELETE stays:
@@ -202,6 +203,8 @@ export const RESTRICTED_GRANTS = {
  * role is created afterwards) needs them granted here, like the table list.
  */
 export const APP_FUNCTIONS = [
+  "smr_retention_action(public.users, text[])",
+  "smr_guard_retention_delete(uuid, text[])",
   "smr_staff_sees_all(uuid, uuid)",
   "smr_staff_unit_reach(uuid, uuid, uuid)",
   "smr_staff_reach(uuid, uuid, uuid)",

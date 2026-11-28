@@ -6,13 +6,16 @@
 
 export async function sendSecurityEmail(
   to: string,
-  content: { subject: string; html: string; text: string }
+  content: { subject: string; html: string; text: string },
+  idempotencyKey?: string
 ): Promise<string> {
   const resendKey = process.env.AUTH_RESEND_KEY || process.env.RESEND_API_KEY;
   if (!resendKey) throw new Error("Resend API key missing -- security email not sent");
   const res = await fetch("https://api.resend.com/emails", {
     method: "POST",
+    ...(idempotencyKey ? { signal: AbortSignal.timeout(8000) } : {}),
     headers: {
+      ...(idempotencyKey ? { "Idempotency-Key": idempotencyKey } : {}),
       Authorization: `Bearer ${resendKey}`,
       "Content-Type": "application/json",
     },

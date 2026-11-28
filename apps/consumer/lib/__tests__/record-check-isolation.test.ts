@@ -42,7 +42,7 @@ const ALLOWED: Record<string, string> = {
   "apps/consumer/app/api/record-check/saved/route.ts": "the step's saved list",
   "apps/consumer/app/(dashboard)/dashboard/record-check/page.tsx": "the step's screen",
   "apps/consumer/app/api/user/export-data/route.ts": "data rights: export to the owner",
-  "apps/consumer/app/api/user/delete-data/route.ts": "data rights: delete my data",
+  "packages/core/src/eraseUserData.ts": "data rights: delete my data",
   "apps/consumer/app/(dashboard)/dashboard/settings/page.tsx": "the export checkbox label",
   "apps/consumer/lib/export-plan.ts": "the export checkbox label (moved from the settings page 2026-10-24)",
   "apps/consumer/app/(dashboard)/dashboard/disclosure/page.tsx": "the plain entry link (copy only)",
