@@ -5,6 +5,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { PGlite } from "@electric-sql/pglite";
 import { pgcrypto } from "@electric-sql/pglite/contrib/pgcrypto";
 import { retentionOperations, runAccountRetention } from "../account-retention";
+import { PARTNER_USAGE_INSERT_SQL } from "@crucible/core/dist/partnerTracking";
 import { eraseStatements } from "@crucible/core/dist/eraseUserData";
 
 test("retention inventory, exclusions, warning gap, RLS, atomic erase and R2 queue", { timeout: 180_000 }, async () => {
@@ -88,6 +89,35 @@ test("retention inventory, exclusions, warning gap, RLS, atomic erase and R2 que
     assert.equal(await ops.warn(id, [], copy), false, "a late receipt cannot start the clock after activity");
     assert.equal(await action(id), "active");
     await q("UPDATE users SET retention_last_activity_at = now() - interval '25 months' WHERE id = $1", [id]);
+    // Count actual row UPDATEs across a burst. Checking the watermark alone
+    // would miss a trigger that rewrote the same row on every observation.
+    const hot = await account("daily@retention.unit");
+    await db.exec(`CREATE TEMP TABLE watermark_writes(uid uuid);
+      CREATE FUNCTION pg_temp.count_watermark() RETURNS trigger LANGUAGE plpgsql AS $$
+        BEGIN INSERT INTO watermark_writes VALUES (NEW.id); RETURN NULL; END $$;
+      CREATE TRIGGER count_watermark AFTER UPDATE OF retention_last_activity_at ON users
+        FOR EACH ROW EXECUTE FUNCTION pg_temp.count_watermark();`);
+    const writes = () => q("SELECT 1 FROM watermark_writes WHERE uid = $1", [hot]);
+    await q(`INSERT INTO user_login_event(user_id, event, created_at)
+      SELECT $1, 'fixture', now() - interval '2 days' + n * interval '1 minute'
+      FROM generate_series(0,59) n ORDER BY n`, [hot]);
+    assert.equal((await writes()).rows.length, 1, "60 observations in one hour write the account once");
+    await q("UPDATE users SET retention_warned_at = now() - interval '47 hours' WHERE id = $1", [hot]);
+    const observe = (hours: number) => q(`INSERT INTO user_login_event(user_id,event,created_at)
+      VALUES ($1, 'fixture', now() - make_interval(hours => $2))`, [hot, hours]);
+    await observe(48);
+    assert.equal((await writes()).rows.length, 1, "an older observation leaves the warning intact");
+    await observe(46);
+    assert.equal((await writes()).rows.length, 2, "post-warning activity bypasses the throttle");
+    assert.deepEqual((await q("SELECT retention_warned_at FROM users WHERE id = $1", [hot])).rows, [{ retention_warned_at: null }]);
+    await q("UPDATE users SET retention_warning_claim = gen_random_uuid(), retention_claimed_at = now() - interval '45 hours' WHERE id = $1", [hot]);
+    await observe(44);
+    assert.deepEqual((await q("SELECT retention_warning_claim FROM users WHERE id = $1", [hot])).rows, [{ retention_warning_claim: null }]);
+    await observe(43);
+    assert.equal((await writes()).rows.length, 3, "throttling resumes after clearing the claim");
+    await observe(19);
+    assert.equal((await writes()).rows.length, 4, "the next day advances the watermark");
+
     const markWarned = (days: number) => q("UPDATE users SET retention_warned_at = now() - make_interval(days => $2) WHERE id = $1", [id, days]);
     await markWarned(29);
     assert.equal(await action(id), "waiting");
@@ -95,9 +125,19 @@ test("retention inventory, exclusions, warning gap, RLS, atomic erase and R2 que
     assert.equal(await action(id), "delete");
     assert.equal(await action(id, ["fixture@retention.unit"]), "excluded");
     await q("UPDATE users SET retention_last_activity_at = now() - interval '23 months' WHERE id = $1", [id]);
+    assert.equal(await action(id), "active", "allow for suppressed activity before warning");
+    await q("UPDATE users SET retention_last_activity_at = now() - interval '23 months 24 hours' WHERE id = $1", [id]);
     assert.equal(await action(id), "waiting");
     await q("UPDATE users SET retention_last_activity_at = now() - interval '24 months' WHERE id = $1", [id]);
+    assert.equal(await action(id), "waiting", "a throttled timestamp cannot advance erasure by a day");
+    await q("UPDATE users SET retention_last_activity_at = now() - interval '24 months 24 hours' WHERE id = $1", [id]);
     assert.equal(await action(id), "delete");
+    for (const tier of ["partner", "observer"]) {
+      await q("UPDATE users SET tier = $2 WHERE id = $1", [id, tier]);
+      assert.equal(await action(id), "excluded", tier + " tier alone excludes an otherwise eligible account");
+      await assert.rejects(erase(id, "retention"), /no longer eligible/);
+    }
+    await q("UPDATE users SET tier = 'client' WHERE id = $1", [id]);
     await q("UPDATE users SET retention_hold = true WHERE id = $1", [id]);
     assert.equal(await action(id), "excluded");
     await q("UPDATE users SET retention_hold = false, retention_sandbox = true WHERE id = $1", [id]);
@@ -144,6 +184,16 @@ test("retention inventory, exclusions, warning gap, RLS, atomic erase and R2 que
     await assert.rejects(erase(id, "retention"), /no longer eligible/);
     await q("UPDATE users SET retention_last_activity_at = now() - interval '25 months' WHERE id = $1", [id]);
     assert.equal(await action(id), "warn", "returning starts a new warning cycle");
+    // Two people use the same program, one repeatedly. A genuinely anonymous
+    // event contributes a tool call but no participant to the DISTINCT count.
+    const logUsage = (uid: string | null) => q(PARTNER_USAGE_INSERT_SQL, ["fixture", uid, "test"]);
+    const participants = async () => (await q("SELECT count(DISTINCT user_id)::int AS n FROM partner_usage_event WHERE code = 'fixture'")).rows;
+    await logUsage(id);
+    await logUsage(id);
+    await logUsage(other);
+    await logUsage(null);
+    assert.deepEqual(await participants(), [{ n: 2 }]);
+    await q("UPDATE users SET retention_last_activity_at = now() - interval '25 months' WHERE id = $1", [id]);
     await markWarned(31);
     await assert.rejects(erase(id, "retention", true), /interrupt after enqueue/);
     assert.equal((await q("SELECT 1 FROM secure_object WHERE owner_user_id = $1", [id])).rows.length, 1);
@@ -152,10 +202,16 @@ test("retention inventory, exclusions, warning gap, RLS, atomic erase and R2 que
     assert.equal(await action(id), undefined);
     assert.deepEqual((await q("SELECT status,target_ref FROM deletion_task WHERE user_id = $1", [id])).rows,
       [{ status: "pending", target_ref: "fixture-bucket::fixture-key" }]);
+    assert.deepEqual(await participants(), [{ n: 2 }], "erasure preserves both counted participants");
+    assert.equal((await q("SELECT 1 FROM partner_usage_event WHERE user_id = $1", [id])).rows.length, 0);
+    await logUsage(id);
+    assert.deepEqual(await participants(), [{ n: 2 }], "a late call cannot reattach an erased account");
     await erase(other, "data");
     assert.equal((await q("SELECT 1 FROM users WHERE id = $1", [other])).rows.length, 1);
     await erase(other, "account");
     assert.equal(await action(other), undefined);
+    assert.deepEqual(await participants(), [{ n: 2 }], "each erased person has a distinct random pseudonym");
+    assert.equal((await q("SELECT 1 FROM partner_usage_event WHERE user_id = $1", [other])).rows.length, 0);
   } finally {
     await db.close();
   }

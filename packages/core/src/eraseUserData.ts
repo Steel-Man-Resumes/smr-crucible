@@ -1,5 +1,5 @@
 /** Account and data erasure. Both entry points use one owner-scoped transaction. */
-import { runAsUser } from "./db";
+import { databaseErrorCode, runAsUser } from "./db";
 import { REVISION_DELETE_ALL_SQL, WRITER_RECEIPT_DELETE_ALL_SQL } from "./artifactRevision";
 import { RECORD_CHECK_DELETE_ALL_SQL } from "./recordCheck";
 import { LANE_FOCUS_DELETE_SQL } from "./laneFocus";
@@ -47,8 +47,9 @@ export function eraseStatements(mode: EraseMode) {
       `UPDATE users SET tier = 'client', ui_avatar = ui_avatar - 'photoAssetId' WHERE id = $1`,
     ] : [
       "DELETE FROM impersonation_session WHERE target_user_id = $1 OR admin_user_id = $1",
-      // Preserve aggregate program usage while detaching its non-FK account reference.
-      "UPDATE partner_usage_event SET user_id = NULL WHERE user_id = $1",
+      // The uncorrelated scalar subquery draws one random UUID for the
+      // account's entire history. No mapping from it to the account is stored.
+      "UPDATE partner_usage_event SET user_id = (SELECT gen_random_uuid()) WHERE user_id = $1",
       "DELETE FROM resource_feedback WHERE user_id = $1",
       "DELETE FROM users WHERE id = $1",
     ]),
@@ -56,7 +57,17 @@ export function eraseStatements(mode: EraseMode) {
 }
 
 export async function eraseUserData(userId: string, mode: EraseMode, protectedEmails: string[] = []) {
-  await runAsUser(userId, sql => eraseStatements(mode).map((statement, index) =>
-    sql(statement, mode === "retention" && index === 0 ? [userId, protectedEmails] : [userId])
-  ), { isolationLevel: "Serializable" });
+  for (let attempt = 0; ; attempt++) {
+    try {
+      await runAsUser(userId, sql => eraseStatements(mode).map((statement, index) =>
+        sql(statement, mode === "retention" && index === 0 ? [userId, protectedEmails] : [userId])
+      ), { isolationLevel: "Serializable" });
+      return;
+    } catch (error) {
+      if (databaseErrorCode(error) !== "40001" || attempt >= 2) throw error;
+      // PostgreSQL aborted this transaction. Retry the guard and all writes
+      // together against a fresh snapshot, with jitter between contenders.
+      await new Promise(resolve => setTimeout(resolve, 15 + Math.random() * 30));
+    }
+  }
 }

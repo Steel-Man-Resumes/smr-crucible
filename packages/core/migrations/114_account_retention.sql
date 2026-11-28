@@ -1,3 +1,6 @@
+-- Apply with the repository runner (migrate.ts). Avoid the SQL editor.
+-- For a hand-run, BEGIN before this file and record the ledger entry before COMMIT:
+-- INSERT INTO _migrations(filename) VALUES ('114_account_retention.sql') ON CONFLICT (filename) DO NOTHING;
 -- Inactive-account retention. No warnings, mail or deletion during migration.
 -- Keep only the latest timestamp so a purged counter or removed artifact cannot
 -- make a returning person look inactive again. NULL means no observed activity.
@@ -35,10 +38,13 @@ BEGIN
   -- Trigger arguments are identifiers / expressions constructed below by the
   -- migration owner. Only the owner id and timestamps leave the source row.
   EXECUTE format('SELECT ($1).%I, %s', TG_ARGV[0], TG_ARGV[1]) INTO account, seen USING NEW;
-  UPDATE public.users SET retention_last_activity_at = seen,
+  UPDATE public.users SET retention_last_activity_at = greatest(retention_last_activity_at, seen),
     retention_warned_at = NULL, retention_warning_claim = NULL, retention_claimed_at = NULL
-    WHERE id = account AND (retention_last_activity_at IS NULL OR retention_last_activity_at < seen)
-      AND seen IS NOT NULL;
+    WHERE id = account AND seen IS NOT NULL AND (
+      retention_last_activity_at IS NULL OR retention_last_activity_at <= seen - interval '24 hours'
+      OR seen >= retention_warned_at
+      OR (retention_warning_claim IS NOT NULL AND seen >= retention_claimed_at)
+    );
   RETURN NULL;
 END $$;
 REVOKE ALL ON FUNCTION public.smr_retention_observe() FROM PUBLIC;
@@ -205,7 +211,7 @@ CREATE OR REPLACE FUNCTION public.smr_retention_action(u public.users, protected
 RETURNS text LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp
 SET row_security = off AS $$
   SELECT CASE
-    WHEN u.retention_hold OR u.retention_sandbox OR u.tier = 'admin'
+    WHEN u.retention_hold OR u.retention_sandbox OR u.tier IN ('admin', 'partner', 'observer')
       OR lower(trim(u.email)) = ANY(protected_emails)
       OR lower(trim(u.email)) ~ '@([^@]+\.)?(example\.(com|org|net)|[^@]*\.(test|example|invalid|localhost)|test|example|invalid|localhost)$'
       OR EXISTS (SELECT FROM platform_admin WHERE user_id = u.id)
@@ -243,10 +249,11 @@ SET row_security = off AS $$
     -- Automatic mail requires a proven inbox (079). A backfilled proof with
     -- no source, or an account without an address, cannot start a warning clock.
     WHEN nullif(trim(u.email), '') IS NULL OR u.email_proof_source IS NULL THEN 'excluded'
-    WHEN u.retention_last_activity_at > now() - interval '23 months'
+    -- Allow for a last observation suppressed within the 24-hour write window.
+    WHEN u.retention_last_activity_at + interval '24 hours' > now() - interval '23 months'
       OR EXISTS (SELECT FROM sessions WHERE "userId" = u.id AND expires > now()) THEN 'active'
     WHEN u.retention_warned_at IS NULL OR u.retention_warned_at <= u.retention_last_activity_at THEN 'warn'
-    WHEN u.retention_last_activity_at <= now() - interval '24 months'
+    WHEN u.retention_last_activity_at + interval '24 hours' <= now() - interval '24 months'
       AND u.retention_warned_at <= now() - interval '30 days' THEN 'delete'
     ELSE 'waiting' END
 $$;

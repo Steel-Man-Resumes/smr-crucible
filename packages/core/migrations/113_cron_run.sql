@@ -1,3 +1,6 @@
+-- Apply with the repository runner (migrate.ts). Avoid the SQL editor.
+-- For a hand-run, BEGIN before this file and record the ledger entry before COMMIT:
+-- INSERT INTO _migrations(filename) VALUES ('113_cron_run.sql') ON CONFLICT (filename) DO NOTHING;
 -- Operational heartbeats only. The note vocabulary cannot contain user data.
 CREATE TABLE IF NOT EXISTS cron_run (
   id bigserial PRIMARY KEY,

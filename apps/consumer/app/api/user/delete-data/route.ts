@@ -8,7 +8,7 @@ import { checkAuthRateLimits, getClientIp, reauthRateLimits } from "@/lib/auth-r
 import { effectiveAuth as auth } from "@/lib/effective-auth";
 import { settingsRefusal } from "@/lib/settings-guard";
 import { deletionProofError } from "@/lib/deletion-confirmation";
-import { eraseUserData, getOne } from "@crucible/core";
+import { databaseErrorCode, eraseUserData, getOne } from "@crucible/core";
 
 export async function DELETE(req: Request) {
   const session = await auth();
@@ -57,8 +57,8 @@ export async function DELETE(req: Request) {
     const deleteAccount = body?.deleteAccount === true;
     await eraseUserData(userId, deleteAccount ? "account" : "data");
     return NextResponse.json({ success: true, accountDeleted: deleteAccount });
-  } catch {
-    console.error("Account data erasure transaction failed");
+  } catch (error) {
+    console.error("Account data erasure transaction failed", databaseErrorCode(error));
     return NextResponse.json({ error: "Deletion did not finish. Please try again." }, { status: 500 });
   }
 }

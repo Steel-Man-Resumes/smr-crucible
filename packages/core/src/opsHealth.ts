@@ -21,7 +21,11 @@ export async function recordCronRun(job: Job, ok: boolean) {
 }
 
 export async function purgeCronRuns() {
-  await query("DELETE FROM cron_run WHERE ran_at < now() - interval '30 days'");
+  try {
+    await query("DELETE FROM cron_run WHERE ran_at < now() - interval '30 days'");
+  } catch {
+    console.error("[cron] heartbeat history purge unavailable");
+  }
 }
 
 export function summarizeOps(ages: Record<string, number | null>, stuckDeletions: number, failedRuns24h: number) {

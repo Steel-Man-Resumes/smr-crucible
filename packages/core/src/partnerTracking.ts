@@ -11,7 +11,7 @@
  * No PII in the aggregate rows -- counts, rates, and timestamps only.
  */
 
-import { query, getOne, getOneAsUser } from "./db";
+import { query, getOne, getOneAsUser, runAsUser } from "./db";
 import { redeemAccessCode } from "./accessCode";
 import { getFunnelAggregate, type FunnelCounts } from "./outcomeAggregate";
 
@@ -19,6 +19,11 @@ import { getFunnelAggregate, type FunnelCounts } from "./outcomeAggregate";
 function isCodeShape(code: string): boolean {
   return /^[A-Z0-9]{4,20}$/.test(code);
 }
+
+/** A late tracking call still counts as a tool use. Lock the live account
+ * during attribution. An absent account yields NULL after erasure. */
+export const PARTNER_USAGE_INSERT_SQL = `INSERT INTO partner_usage_event (code, user_id, endpoint)
+  VALUES ($1, (SELECT id FROM users WHERE id = $2 FOR KEY SHARE), $3)`;
 
 /**
  * Log one tool call against an organization's code. Fire-and-forget: tracking
@@ -32,10 +37,14 @@ export async function logPartnerUsage(opts: {
   const code = opts.code?.toUpperCase?.().trim();
   if (!code || !isCodeShape(code)) return;
   try {
-    await query(
-      `INSERT INTO partner_usage_event (code, user_id, endpoint) VALUES ($1, $2, $3)`,
-      [code, opts.userId ?? null, opts.endpoint]
-    );
+    const params = [code, opts.userId ?? null, opts.endpoint];
+    if (opts.userId) {
+      // Both sides participate in serialization: an erase with an older
+      // snapshot cannot silently miss a concurrent attributed insert.
+      await runAsUser(opts.userId, sql => [sql(PARTNER_USAGE_INSERT_SQL, params)], { isolationLevel: "Serializable" });
+    } else {
+      await query(PARTNER_USAGE_INSERT_SQL, params);
+    }
   } catch {
     // swallow -- never let the usage ledger fail a request
   }

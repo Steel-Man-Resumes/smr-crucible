@@ -1,6 +1,6 @@
 /** Daily inactive-account decisions. Only live mode can reach the mailer or eraser. */
 import { createHash } from "node:crypto";
-import { eraseUserData, query } from "@crucible/core";
+import { databaseErrorCode, eraseUserData, query } from "@crucible/core";
 import { parsePartnerPreAuth } from "./partner-pre-auth";
 import { sendSecurityEmail } from "./security-email";
 
@@ -72,7 +72,8 @@ export async function runAccountRetention(mode: string | undefined, operations =
   if (!copy) throw new Error("Retention warning copy awaits approval");
 
   const deadline = Date.now() + 45_000;
-  let warned = 0, deleted = 0, failed = 0;
+  let warned = 0, deleted = 0;
+  let failureCode: string | undefined;
   for (const row of await operations.candidates(protectedEmails)) {
     if (Date.now() >= deadline) break;
     try {
@@ -81,11 +82,11 @@ export async function runAccountRetention(mode: string | undefined, operations =
       } else if (row.action === "delete" && await operations.erase(row.id, protectedEmails)) {
         deleted++;
       }
-    } catch {
+    } catch (error) {
       // Continue the other accounts. Never log a recipient, user id or provider response.
-      failed++;
+      failureCode ??= databaseErrorCode(error);
     }
   }
-  if (failed) throw new Error("Retention batch had failed operations");
+  if (failureCode) throw Object.assign(new Error("Retention batch had failed operations"), { code: failureCode });
   return { mode, warned, deleted };
 }

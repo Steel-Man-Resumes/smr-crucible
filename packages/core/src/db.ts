@@ -19,6 +19,12 @@ import { neon, type NeonQueryFunction } from "@neondatabase/serverless";
  */
 const NEON_OPTIONS = { fetchOptions: { cache: "no-store" as const } };
 
+/** Only SQLSTATE-shaped codes may reach operational logs. Never include driver details. */
+export function databaseErrorCode(error: unknown): string {
+  const code = (error as { code?: unknown } | null)?.code;
+  return typeof code === "string" && /^[0-9A-Z]{5}$/.test(code) ? code : "unknown";
+}
+
 function connect() {
   const url = process.env.DATABASE_URL;
   if (!url) throw new Error("DATABASE_URL is not set");
