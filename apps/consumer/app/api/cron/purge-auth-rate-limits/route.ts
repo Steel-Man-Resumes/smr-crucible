@@ -10,6 +10,7 @@
  * if CRON_SECRET is not configured, the route rejects everything. Same pattern
  * as the other cron routes. Schedule lives in vercel.json.
  */
+import { purgeCronRuns, recordCronRun } from "@crucible/core";
 import { NextResponse } from "next/server";
 import { purgeOldAuthRateLimits } from "@/lib/auth-rate-limit";
 
@@ -25,12 +26,15 @@ export async function GET(request: Request) {
 
   try {
     const purged = await purgeOldAuthRateLimits();
+    await purgeCronRuns();
+    await recordCronRun("purge-auth-rate-limits", true);
     return NextResponse.json({
       ok: true,
       purged,
       checked_at: new Date().toISOString(),
     });
   } catch (err: any) {
+    await recordCronRun("purge-auth-rate-limits", false);
     console.error("[cron/purge-auth-rate-limits] failed:", err?.message || err);
     return NextResponse.json(
       { ok: false, error: "auth rate limit purge failed" },

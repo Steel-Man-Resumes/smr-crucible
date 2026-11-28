@@ -276,7 +276,7 @@
  "api_could_not_save_this_feef": "No se pudo guardar este turno.",
  "api_could_not_update_consent_7029": "No se pudo actualizar el consentimiento.",
  "api_creative_documents_stay_in_7ca1": "Los documentos creativos se manejan por separado.",
- "api_deletion_did_not_finish_cd73": "No se terminó de borrar. Es posible que ya se hayan eliminado algunos datos. Inténtalo de nuevo.",
+ "api_deletion_did_not_finish_cd73": "La eliminación no terminó. Inténtalo de nuevo.",
  "api_each_detail_needs_its_3006": "Cada detalle necesita su propio ID, de hasta 700 caracteres, y un estado de confirmación.",
  "api_email_is_not_configured_5ceb": "El correo no está configurado en este momento. Descarga tus documentos.",
  "api_enter_the_code_from_02d1": "Escribe el código de tu aplicación de autenticación.",

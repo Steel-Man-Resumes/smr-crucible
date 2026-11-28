@@ -4,6 +4,7 @@
  * code, a token or an email address belongs here.
  */
 export const EXCLUDED_PREFIXES = [
+  "/api/health/ops",
   "/mini-forge",
   "/dashboard/disclosure",
   // D11: the record check, where a person types their offense.

@@ -7,7 +7,7 @@ import { it } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
 
-const route = readFileSync(new URL("../../app/api/user/delete-data/route.ts", import.meta.url), "utf8");
+const route = readFileSync(new URL("../../../../packages/core/src/eraseUserData.ts", import.meta.url), "utf8");
 const migrationsDir = new URL("../../../../packages/core/migrations/", import.meta.url);
 
 function deleteIndex(table: string): number {

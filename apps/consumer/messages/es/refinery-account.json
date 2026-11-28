@@ -150,8 +150,8 @@
   },
   "deleteData": {
     "requirementsError": "No pudimos revisar la confirmación que pide esta cuenta. Inténtalo de nuevo.",
-    "notFinished": "La eliminación no terminó. Puedes reintentar; es posible que ya se hayan borrado algunos datos.",
-    "unconfirmed": "No pudimos confirmar si la eliminación terminó. Puedes reintentar; es posible que ya se hayan borrado algunos datos.",
+    "notFinished": "La eliminación no terminó. Inténtalo de nuevo.",
+    "unconfirmed": "No pudimos confirmar si la eliminación terminó. Revisa tu cuenta antes de volver a intentarlo.",
     "accountDeleted": "Tu cuenta fue eliminada.",
     "dataDeleted": "Tus datos fueron eliminados. Tu acceso se mantiene.",
     "signOutFailed": "No se pudo cerrar la sesión. No necesitas eliminar de nuevo.",

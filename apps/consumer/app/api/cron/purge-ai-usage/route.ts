@@ -13,7 +13,7 @@
  * as the other cron routes. Schedule lives in vercel.json.
  */
 import { NextResponse } from "next/server";
-import { purgeOldAiUsage, query } from "@crucible/core";
+import { purgeOldAiUsage, query, recordCronRun } from "@crucible/core";
 
 /** Finished operation records older than this are deleted with the usage counters.
  * Running ones are kept (a stuck reservation is reviewed, never silently dropped). */
@@ -49,6 +49,7 @@ export async function GET(request: Request) {
     } catch {
       // 093 not applied here yet: nothing to purge.
     }
+    await recordCronRun("purge-ai-usage", true);
     return NextResponse.json({
       ok: true,
       purged,
@@ -57,6 +58,7 @@ export async function GET(request: Request) {
       checked_at: new Date().toISOString(),
     });
   } catch (err: any) {
+    await recordCronRun("purge-ai-usage", false);
     console.error("[cron/purge-ai-usage] failed:", err?.message || err);
     return NextResponse.json(
       { ok: false, error: "ai usage purge failed" },

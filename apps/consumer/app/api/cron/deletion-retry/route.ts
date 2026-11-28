@@ -14,7 +14,7 @@
  * apps/consumer/app/api/cron/voice-reconcile/route.ts.
  */
 import { NextResponse } from "next/server";
-import { runDeletionTasks } from "@crucible/core";
+import { runDeletionTasks, recordCronRun } from "@crucible/core";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
@@ -28,12 +28,14 @@ export async function GET(request: Request) {
 
   try {
     const result = await runDeletionTasks(50);
+    await recordCronRun("deletion-retry", result.processed === result.succeeded);
     return NextResponse.json({
       ok: true,
       ...result,
       checked_at: new Date().toISOString(),
     });
   } catch (err: any) {
+    await recordCronRun("deletion-retry", false);
     console.error("[cron/deletion-retry] failed:", err?.message || err);
     return NextResponse.json({ ok: false, error: "deletion retry failed" }, { status: 500 });
   }

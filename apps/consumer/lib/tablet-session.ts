@@ -229,22 +229,6 @@ export async function unmarkImported(id: string, userId: string): Promise<void> 
   );
 }
 
-/**
- * "Delete my data" and account deletion: every plan this person imported is
- * expired and emptied, so it can never be loaded again, by anyone (r3,
- * R3-1). The purge job then removes the rows.
- */
-export async function expireImportedPlans(userId: string): Promise<number> {
-  const rows = await query<{ id: string }>(
-    `UPDATE tablet_session
-        SET expires_at = now(), forge_output = NULL, forge_intake = '{}'::jsonb
-      WHERE imported_by = $1
-      RETURNING id`,
-    [userId]
-  );
-  return rows.length;
-}
-
 /** How old an import claim with nothing saved must be before an admin may release it. */
 export const STUCK_CLAIM_MINUTES = 15;
 

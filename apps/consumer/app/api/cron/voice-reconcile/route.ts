@@ -16,7 +16,7 @@
  */
 import { drainPackageDeliveries } from "@/lib/package-delivery-worker";
 import { NextResponse } from "next/server";
-import { findExpiredActiveSessions, expireSession } from "@crucible/core";
+import { findExpiredActiveSessions, expireSession, recordCronRun } from "@crucible/core";
 import { recordTokenUsage } from "@/lib/ai-usage-log";
 import { reconcileClosedVoiceUsage } from "@/lib/voice-usage-reconcile";
 import { REALTIME_MODEL } from "@/lib/voice-instructions";
@@ -74,6 +74,7 @@ export async function GET(request: Request) {
     const delivery = Date.now() - started < 40_000
       ? await drainPackageDeliveries(started + 50_000).catch(() => ({ unavailable: true }))
       : { deferred: true };
+    await recordCronRun("voice-reconcile", true);
     return NextResponse.json({
       recoveredUsage,
       ok: true,
@@ -83,6 +84,7 @@ export async function GET(request: Request) {
       checked_at: new Date().toISOString(),
     });
   } catch (err: any) {
+    await recordCronRun("voice-reconcile", false);
     console.error("[cron/voice-reconcile] failed:", err?.message || err);
     return NextResponse.json({ ok: false, error: "reconcile failed" }, { status: 500 });
   }
