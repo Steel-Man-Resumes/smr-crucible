@@ -168,3 +168,22 @@ test("the mark is never taken from a request, never added to a build that did no
   const v = buildFinishView({ resumeText: changed, ownWords: ev.ownWords, ownResumeText: ev.ownResumeText, defendAnswers: [], written: r2.written, grounding: r2.grounding });
   assert.ok(v.openItems.length > 0, "a changed date is still asked about");
 });
+
+test("a save after the recheck is accepted as verified with the recovered source, and its list has not grown", async () => {
+  const { f, own } = await account({ assisted: true });
+  const r = await recheck(f.store);
+  assert.ok(r.ok);
+  const ev = r.evidence as { ownWords: string; ownResumeText: string; credentialsAnswer: string; credentialRows: unknown[] };
+  const meta = readReceipt(r.receipt);
+  // What the page sends on its next save: the checked documents, the new receipt, the evidence the check returned.
+  const c = cleanRevisionInput(
+    { resumeText: PAGE, coverLetterText: "", written: r.written, grounding: r.grounding, runId: "run-1", ...ev, writerReceipt: r.receipt },
+    { receipt: { userId: UID, runId: "run-1", newestNonce: meta?.n }, serverSource: null as never }
+  );
+  assert.ok(c.ok, JSON.stringify(c));
+  assert.equal(c.input.evidence.writerVerified, true);
+  assert.equal(c.input.evidence.ownResumeText, own.ownResumeText);
+  const first = f.revs[0];
+  const saved = computeRevision(c.input);
+  assert.ok(saved.openItems.length <= (first.open_items as unknown[]).length, `${saved.openItems.length} after, ${(first.open_items as unknown[]).length} before`);
+});
