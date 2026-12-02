@@ -42,7 +42,8 @@
  * database.
  */
 
-import { recordChoiceFrom, type RecordChoice } from "./record-choice";
+import { keepSourceRecordLines, recordChoiceFrom, type RecordChoice } from "./record-choice";
+import { withholdRecordLines } from "./record-lines";
 import { NO_PERSON_EVIDENCE } from "./person-evidence-shape";
 import { buildTrustedSource } from "./grounding-verify";
 import type { verifyGrounding as VerifyFn } from "./grounding-verify";
@@ -170,7 +171,12 @@ async function heldRevisionFor(userId: string, runId: string, store: RevisionSto
   if (!forge) return null;
   const rev = await store.getLatestRevision(userId, forge.id);
   const ev = (rev?.evidence ?? null) as Partial<RevisionEvidence> | null;
+  // The row's run label alone is not proof (independent review X8, X11): a save
+  // that matched a known version keeps that version's receipt under the
+  // request's label. The receipt itself must name the run before this row
+  // supplies the run's documents, its kind or its assisted mark.
   if (!rev || !ev || ev.writerVerified !== true || ev.runId !== runId || !ev.written) return null;
+  if (readReceipt(ev.writerReceipt)?.run !== runId) return null;
   return rev;
 }
 
@@ -206,6 +212,12 @@ function boundSource(rev: ArtifactRevision, runId: string, choice: RecordChoice)
     credentialRows: Array.isArray(ev.credentialRows) ? ev.credentialRows : [],
   };
   if (!hasSource(found) || readReceipt(ev.writerReceipt)?.src !== sourceHash(found)) return null;
+  // The choice label on a row is written from the page and is not covered by
+  // the receipt (independent review X11). So the words themselves must agree
+  // with the choice in force now: holding back record lines under this choice
+  // must take nothing more out of them. Words built under a looser choice and
+  // labelled with a stricter one fail here.
+  if (withholdRecordLines(found.ownResumeText, keepSourceRecordLines(choice)).kept.trim() !== found.ownResumeText.trim()) return null;
   return found;
 }
 
@@ -220,18 +232,23 @@ async function sourceFromRun(userId: string, runId: string, store: RevisionStore
   if (!forge) return { source: null, failed: false };
   const latest = await store.getLatestRevision(userId, forge.id);
   const fromLatest = latest ? boundSource(latest, runId, choice) : null;
-  if (fromLatest || !latest || !store.listRevisions) return { source: fromLatest, failed: false };
+  // The newest version carries the resume: done, no history read.
+  if (hasResume(fromLatest) || !latest || !store.listRevisions) return { source: fromLatest, failed: false };
   let all: ArtifactRevision[];
   try {
     all = await store.listRevisions(userId, forge.id);
   } catch {
     return { source: null, failed: true };
   }
+  // A version that carries the resume is wanted before one that carries only a
+  // goal or a note, however new that one is.
+  let other: WriterSource | null = fromLatest;
   for (const rev of [...all].sort((a, b) => b.revision_number - a.revision_number)) {
     const found = boundSource(rev, runId, choice);
-    if (found) return { source: found, failed: false };
+    if (hasResume(found)) return { source: found, failed: false };
+    other = other ?? found;
   }
-  return { source: null, failed: false };
+  return { source: other, failed: false };
 }
 
 /** The run a stored artifact's check is bound to (an artifact has no Forge run of its own). */
@@ -278,9 +295,10 @@ export async function recheckDocs(input: unknown, userId: string | null, deps: R
     let held: WriterSource = fromProfile ?? { ownWords: "", ownResumeText: "", credentialsAnswer: "", credentialRows: [] };
     if (!hasResume(fromProfile)) {
       const recovered = await sourceFromRun(userId, runId, store, choice);
-      // The history could not be read: say so, and sign nothing. A receipt over
-      // an empty source is the failure this recovery exists to stop.
-      if (recovered.failed && !hasSource(fromProfile)) return { ok: false, status: 503, error: "We couldn't check it just now. Try again in a moment." };
+      // The history could not be read: say so, and sign nothing, whether the
+      // profile is empty or holds a goal and no resume. A receipt over a source
+      // with the resume missing is the failure this recovery exists to stop.
+      if (recovered.failed) return { ok: false, status: 503, error: "We couldn't check it just now. Try again in a moment." };
       if (recovered.source && (hasResume(recovered.source) || !hasSource(fromProfile))) held = recovered.source;
     }
     const written = heldEv?.written ? { resume: heldEv.written.resume, letter: heldEv.written.letter } : checked;

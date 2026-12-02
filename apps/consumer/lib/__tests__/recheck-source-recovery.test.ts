@@ -158,6 +158,13 @@ test("a version whose receipt was signed for another run is never used, whatever
   assert.ok(r.ok);
   assert.deepEqual([(r.evidence as { ownWords: string }).ownWords, (r.evidence as { ownResumeText: string }).ownResumeText], ["", ""]);
   assert.equal(r.grounding.forgeAssisted, undefined, "nor is its assisted mark");
+  // Nor its documents or its kind: the check runs on what the page sent, under the strict rule.
+  assert.equal(r.grounding.sourceKind, "unknown");
+  assert.equal(r.grounding.rewordingA, undefined);
+  const sent = PAGE.replace("Load outbound trucks", "Load and stage outbound trucks");
+  const r2 = await recheckDocs({ kind: "finish", documents: { resume: sent, letter: "" }, runId: "run-1", source: {} }, UID, deps(f.store));
+  assert.ok(r2.ok);
+  assert.equal(r2.written.resume, sent, "the mislabeled row's documents are not the baseline");
 });
 
 test("a version whose stored words are not the words its receipt covers is never used", async () => {
@@ -266,4 +273,60 @@ test("through the real save: recheck, save, read back. Verified, same words, an 
   const again = await recheck(f.store);
   assert.ok(again.ok);
   assert.equal((again.evidence as { ownResumeText: string }).ownResumeText, own.ownResumeText);
+});
+
+// ---- Independent review X11 ----
+
+const INSIDE = UPLOAD.replace("EDUCATION", "Kitchen Worker | Stateville Correctional Center | 2014 - 2017\nCooked for 900 people a day\n\nEDUCATION");
+
+test("X11: words built under 'keep the facility' and saved with an 'off' label (through the real save) are not recovered for an off check", async () => {
+  const { saveFinishRevision } = await import("../revision-save");
+  const f = fakeRevisionStore(UID, [{ id: FORGE, artifact_type: "resume", target_context: { source: "forge" }, content: resumeTextToDocument(PAGE) as never }]);
+  const own = writerSourceFrom({ resumeText: INSIDE, recordChoice: "facility" });
+  assert.match(own.ownResumeText, /Correctional/);
+  const grounding = withRewording(BASE, "given");
+  const receipt = writerReceipt({ resume: PAGE, letter: "" }, grounding, { userId: UID, runId: "run-1", source: own, nonce: `${++nonce}`.padStart(32, "0"), now: Date.now() });
+  // The page says "off"; the signed words were built under "facility".
+  const saved = await saveFinishRevision(UID, { resumeText: PAGE, coverLetterText: "", written: { resume: PAGE, letter: "" }, grounding, runId: "run-1", ...own, recordChoice: "off", keepInsideLines: false, writerReceipt: receipt }, { source: "forge_finish" }, f.store);
+  assert.ok(saved.ok, JSON.stringify(saved));
+  const ev = f.revs.at(-1)!.evidence as { writerVerified: boolean; recordChoice?: string; ownResumeText: string };
+  assert.equal(ev.writerVerified, true);
+  assert.equal(ev.recordChoice, "off");
+  assert.match(ev.ownResumeText, /Correctional/, "the row really is mislabeled");
+  const off = await recheck(f.store, { source: { recordChoice: "off" } });
+  assert.ok(off.ok);
+  assert.doesNotMatch(JSON.stringify(off.evidence), /Correctional|Stateville/);
+  assert.equal((off.evidence as { ownResumeText: string }).ownResumeText, "");
+});
+
+test("X11: a goal-only profile and unreadable history: 503, nothing signed, no nonce", async () => {
+  const { f, save } = await account();
+  await save({ ownWords: "", ownResumeText: "", credentialsAnswer: "", credentialRows: [] });
+  const recorded: string[] = [];
+  const broken: RevisionStore = { ...f.store, serverSource: async () => writerSourceFrom({ goalNarrative: "I want steady warehouse work close to home." }), listRevisions: async () => { throw new Error("down"); } };
+  const r = await recheckDocs({ kind: "finish", documents: { resume: PAGE, letter: "" }, runId: "run-1", source: {} }, UID, { ...deps(broken), record: async (_u: string, _r: string, n: string) => { recorded.push(n); } } as never);
+  assert.equal(!r.ok && r.status, 503);
+  assert.deepEqual(recorded, []);
+});
+
+test("X11: a newer version carrying only a goal does not stop the search before the older one with the resume", async () => {
+  const { f, own, save } = await account();
+  await save(writerSourceFrom({ goalNarrative: "I want steady warehouse work close to home." }));
+  assert.equal((f.revs.at(-1)!.evidence as { ownResumeText: string }).ownResumeText, "");
+  const r = await recheck(f.store);
+  assert.ok(r.ok);
+  assert.equal((r.evidence as { ownResumeText: string }).ownResumeText, own.ownResumeText);
+});
+
+test("X11: a history read cut short at the cap is inconclusive, never 'nothing there' (the adapter throws, the recheck answers 503)", async () => {
+  // The production adapter needs a database; its rule is pinned in source, the recheck's reaction is run.
+  const { readFileSync } = await import("node:fs");
+  const { join } = await import("node:path");
+  const src = readFileSync(join(__dirname, "..", "revision-save.ts"), "utf8");
+  assert.match(src, /const rows = await core\.exportRevisions\(userId, REVISION_HISTORY_CAP\);\s+if \(rows\.length >= REVISION_HISTORY_CAP\) throw/);
+  const { f, save } = await account();
+  await save({ ownWords: "", ownResumeText: "", credentialsAnswer: "", credentialRows: [] });
+  const capped: RevisionStore = { ...f.store, listRevisions: async () => { throw new Error("revision history is longer than one read"); } };
+  const r = await recheckDocs({ kind: "finish", documents: { resume: PAGE, letter: "" }, runId: "run-1", source: {} }, UID, deps(capped));
+  assert.equal(!r.ok && r.status, 503);
 });

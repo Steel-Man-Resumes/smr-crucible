@@ -148,6 +148,9 @@ async function sameFinishWasInstalled(
   }
 }
 
+/** The most revision rows one history read returns (packages/core exportRevisions). */
+export const REVISION_HISTORY_CAP = 5000;
+
 export async function saveFinishRevision(
   userId: string,
   raw: unknown,
@@ -324,7 +327,14 @@ export async function coreStore(selection: { laneId?: string | null } = {}): Pro
     updateArtifactContent: async (userId, id, content, expectedContent) => (await core.updateArtifact(id, userId, content, undefined, expectedContent)).status,
     insertRevision: (userId, rec) => core.insertRevision(userId, rec),
     getLatestRevision: (userId, id) => core.getLatestRevision(userId, id),
-    listRevisions: async (userId, artifactId) => (await core.exportRevisions(userId)).filter((r) => r.artifact_id === artifactId),
+    listRevisions: async (userId, artifactId) => {
+      // The read is account-wide and capped. At the cap the list may be cut
+      // short, and a short list must never be read as "there is no older
+      // version": say the read was inconclusive instead.
+      const rows = await core.exportRevisions(userId, REVISION_HISTORY_CAP);
+      if (rows.length >= REVISION_HISTORY_CAP) throw new Error("revision history is longer than one read");
+      return rows.filter((r) => r.artifact_id === artifactId);
+    },
     receiptState: async (userId, runId) => ({
       newestNonce: await core.newestWriterReceiptNonce(userId, runId),
       linked: await core.runBelongsTo(userId, runId),
