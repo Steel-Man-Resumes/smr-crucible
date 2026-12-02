@@ -49,7 +49,7 @@ const verifyFake = async (p: { output: string }) => ({ text: p.output, hasFabric
 const deps = (store: RevisionStore) => ({ verify: verifyFake as never, random: () => `n${++nonce}`.padEnd(32, "0"), store });
 
 /** A Forge resume with one verified build of `runId`. `profile` is the account's stored upload (undefined: no profile row). */
-async function account(opts: { profile?: string; assisted?: boolean; runId?: string; upload?: string; recordChoice?: string; verified?: boolean } = {}) {
+async function account(opts: { profile?: string; assisted?: boolean; runId?: string; receiptRun?: string; upload?: string; recordChoice?: string; verified?: boolean } = {}) {
   const runId = opts.runId ?? "run-1";
   const f = fakeRevisionStore(UID, [{ id: FORGE, artifact_type: "resume", target_context: { source: "forge" }, content: resumeTextToDocument(PAGE) as never }], opts.profile);
   const own = writerSourceFrom({ resumeText: opts.upload ?? UPLOAD, recordChoice: opts.recordChoice });
@@ -57,7 +57,8 @@ async function account(opts: { profile?: string; assisted?: boolean; runId?: str
   const save = async (source: typeof own) => {
     const c = cleanRevisionInput(
       { resumeText: PAGE, coverLetterText: "", written: { resume: PAGE, letter: "" }, grounding, writerVerified: opts.verified !== false, runId, ...source,
-        writerReceipt: writerReceipt({ resume: PAGE, letter: "" }, grounding, { userId: UID, runId, source, nonce: `${++nonce}`.padStart(32, "0"), now: Date.now() }) },
+        ...(opts.recordChoice ? { recordChoice: opts.recordChoice, keepInsideLines: opts.recordChoice === "facility" } : {}),
+        writerReceipt: writerReceipt({ resume: PAGE, letter: "" }, grounding, { userId: UID, runId: opts.receiptRun ?? runId, source, nonce: `${++nonce}`.padStart(32, "0"), now: Date.now() }) },
       { trusted: true }
     );
     assert.ok(c.ok);
@@ -133,17 +134,70 @@ test("text in the request is never taken as the person's source", async () => {
   assert.deepEqual([(r.evidence as { ownWords: string }).ownWords, (r.evidence as { ownResumeText: string }).ownResumeText], ["", ""]);
 });
 
-test("the record choice in force now is applied to a recovered source (it can only take lines away)", async () => {
+test("a recovered source is used only under the record choice it was saved under, and is used as stored", async () => {
   const inside = UPLOAD.replace("EDUCATION", "Kitchen Worker | Stateville Correctional Center | 2014 - 2017\nCooked for 900 people a day\n\nEDUCATION");
-  const { f, own } = await account({ upload: inside, recordChoice: "facility" });
-  assert.match(own.ownResumeText, /Correctional/, "saved while the person chose to keep it");
-  const kept = await recheck(f.store, { source: { recordChoice: "facility" } });
-  assert.ok(kept.ok);
-  assert.match((kept.evidence as { ownResumeText: string }).ownResumeText, /Correctional/);
-  const off = await recheck(f.store, { source: { recordChoice: "off" } });
-  assert.ok(off.ok);
-  assert.doesNotMatch((off.evidence as { ownResumeText: string }).ownResumeText + (off.evidence as { ownWords: string }).ownWords, /Correctional/);
-  assert.match((off.evidence as { ownResumeText: string }).ownResumeText, /Corner Diner/);
+  for (const saved of ["facility", "state", "off"] as const) {
+    const { f, own } = await account({ upload: inside, recordChoice: saved });
+    for (const now of ["facility", "state", "off"] as const) {
+      const r = await recheck(f.store, { source: { recordChoice: now, keepInsideLines: now === "facility" } });
+      assert.ok(r.ok);
+      const ev = r.evidence as { ownWords: string; ownResumeText: string; credentialsAnswer: string; credentialRows: unknown[] };
+      if (now === saved) {
+        // Exactly what a fresh source under this choice is: all four fields.
+        assert.deepEqual(ev, writerSourceFrom({ resumeText: inside, recordChoice: now }), `${saved} -> ${now}`);
+      } else {
+        assert.deepEqual([ev.ownWords, ev.ownResumeText], ["", ""], `${saved} -> ${now}: words built for another choice are not reused`);
+      }
+    }
+  }
+});
+
+test("a version whose receipt was signed for another run is never used, whatever run label the row carries", async () => {
+  const { f } = await account({ assisted: true, receiptRun: "run-A" });
+  const r = await recheck(f.store);
+  assert.ok(r.ok);
+  assert.deepEqual([(r.evidence as { ownWords: string }).ownWords, (r.evidence as { ownResumeText: string }).ownResumeText], ["", ""]);
+  assert.equal(r.grounding.forgeAssisted, undefined, "nor is its assisted mark");
+});
+
+test("a version whose stored words are not the words its receipt covers is never used", async () => {
+  const { f } = await account();
+  (f.revs[0].evidence as { ownResumeText: string }).ownResumeText = UPLOAD + "\nChief Executive Officer | Anything Inc | 2001 - 2020";
+  const r = await recheck(f.store);
+  assert.ok(r.ok);
+  assert.equal((r.evidence as { ownResumeText: string }).ownResumeText, "");
+});
+
+test("history that cannot be read: a retryable failure, nothing signed, no nonce recorded", async () => {
+  const { f, save } = await account();
+  await save({ ownWords: "", ownResumeText: "", credentialsAnswer: "", credentialRows: [] });
+  const recorded: string[] = [];
+  const broken: RevisionStore = { ...f.store, listRevisions: async () => { throw new Error("down"); } };
+  const r = await recheckDocs({ kind: "finish", documents: { resume: PAGE, letter: "" }, runId: "run-1", source: {} }, UID, { ...deps(broken), record: async (_u: string, _r: string, n: string) => { recorded.push(n); } } as never);
+  assert.equal(r.ok, false);
+  assert.equal(!r.ok && r.status, 503);
+  assert.deepEqual(recorded, []);
+  // History read fine and genuinely holding nothing usable is a different outcome: the strict check, as before.
+  const none = await account({ runId: "run-other" });
+  const r2 = await recheck(none.f.store);
+  assert.ok(r2.ok);
+});
+
+test("when the newest version qualifies, the history is not read at all", async () => {
+  const { f } = await account();
+  let reads = 0;
+  const counting: RevisionStore = { ...f.store, listRevisions: async (u, id) => { reads++; return f.store.listRevisions!(u, id); } };
+  const r = await recheckDocs({ kind: "finish", documents: { resume: PAGE, letter: "" }, runId: "run-1", source: {} }, UID, deps(counting));
+  assert.ok(r.ok);
+  assert.equal(reads, 0);
+});
+
+test("a profile holding a goal and no resume does not hide the run's saved resume", async () => {
+  const { f, own } = await account();
+  const goalOnly: RevisionStore = { ...f.store, serverSource: async () => writerSourceFrom({ goalNarrative: "I want steady warehouse work close to home." }) };
+  const r = await recheckDocs({ kind: "finish", documents: { resume: PAGE, letter: "" }, runId: "run-1", source: {} }, UID, deps(goalOnly));
+  assert.ok(r.ok);
+  assert.equal((r.evidence as { ownResumeText: string }).ownResumeText, own.ownResumeText);
 });
 
 test("the Forge-assisted mark survives a recheck: unchanged jobs get no new 'Is this job right?' card", async () => {
@@ -166,7 +220,8 @@ test("the mark is never taken from a request, never added to a build that did no
   assert.ok(r2.ok);
   const ev = r2.evidence as { ownWords: string; ownResumeText: string };
   const v = buildFinishView({ resumeText: changed, ownWords: ev.ownWords, ownResumeText: ev.ownResumeText, defendAnswers: [], written: r2.written, grounding: r2.grounding });
-  assert.ok(v.openItems.length > 0, "a changed date is still asked about");
+  assert.equal(v.openItems.filter((i) => i.kind === "job_changed" && /Corner Diner/.test(i.line ?? "")).length, 1, "the edited job is asked about as changed");
+  assert.equal(v.openItems.filter((i) => i.kind === "job_confirm").length, 0, "the unchanged job next to it still gets no routine card");
 });
 
 test("a save after the recheck is accepted as verified with the recovered source, and its list has not grown", async () => {
@@ -186,4 +241,29 @@ test("a save after the recheck is accepted as verified with the recovered source
   const first = f.revs[0];
   const saved = computeRevision(c.input);
   assert.ok(saved.openItems.length <= (first.open_items as unknown[]).length, `${saved.openItems.length} after, ${(first.open_items as unknown[]).length} before`);
+});
+
+test("through the real save: recheck, save, read back. Verified, same words, an earlier answer kept, no item that was not there before", async () => {
+  const { saveFinishRevision } = await import("../revision-save");
+  const { inputFromRevision } = await import("../revision-status");
+  const { f, own } = await account({ assisted: true });
+  const firstItems = new Set((f.revs[0].open_items as unknown[]).map((i) => JSON.stringify(i)));
+  const r = await recheck(f.store);
+  assert.ok(r.ok);
+  const answer = { line: "- Load outbound trucks", answer: "I loaded about 12 trucks a shift at Midstate.", kind: "defend" };
+  const saved = await saveFinishRevision(UID, { resumeText: PAGE, coverLetterText: "", written: r.written, grounding: r.grounding, runId: "run-1", ...(r.evidence as object), writerReceipt: r.receipt, defendAnswers: [answer] }, { source: "forge_finish" }, f.store);
+  assert.ok(saved.ok, JSON.stringify(saved));
+  const row = f.revs.at(-1)!;
+  const back = inputFromRevision(row)!;
+  assert.ok(back);
+  assert.equal(back.evidence.writerVerified, true);
+  assert.equal(back.evidence.ownResumeText, own.ownResumeText);
+  assert.equal(back.evidence.ownWords, own.ownWords);
+  assert.equal(back.defendAnswers.length, 1);
+  const added = (row.open_items as unknown[]).map((i) => JSON.stringify(i)).filter((i) => !firstItems.has(i));
+  assert.deepEqual(added, [], "no question appears that the first list did not have");
+  // And the saved version is itself a source the next recheck can stand on.
+  const again = await recheck(f.store);
+  assert.ok(again.ok);
+  assert.equal((again.evidence as { ownResumeText: string }).ownResumeText, own.ownResumeText);
 });
