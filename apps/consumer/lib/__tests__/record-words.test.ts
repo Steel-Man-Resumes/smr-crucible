@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { hasRecordWord, isRecordSensitive, isJusticeProfessionTitle, isRecordSensitiveTitle, shieldDots, unshieldDots } from "../record-words";
+import { hasInsideContext, hasRecordWord, isRecordSensitive, isJusticeProfessionTitle, isRecordSensitiveTitle, isRecordSensitiveTitleIn, shieldDots, unshieldDots } from "../record-words";
 import { toEmployerFacingProjection, formatResumeDownload } from "../../components/resume/resumeModel";
 import { profileToResume } from "../../components/resume/resumeParsers";
 import { withholdRecordLines } from "../record-lines";
@@ -101,11 +101,16 @@ test("the download still takes a facility off an inside job by default", () => {
 
 test("a profession title does not carry a facility employer or a record line through", () => {
   const p = toEmployerFacingProjection(doc([
-    { title: "Reentry Peer Specialist", company: "Fox Lake Correctional Institution", startDate: "2019", endDate: "2021", bullets: ["Mentored 30 fellow inmates.", "Led a weekly group of 12."] },
+    { title: "Reentry Peer Specialist", company: "Fox Lake Correctional Institution", startDate: "2019", endDate: "2021", bullets: ["Mentored 30 people before release.", "Led a weekly group of 12."] },
   ]));
   assert.equal(p.experience[0].title, "Reentry Peer Specialist");
   assert.equal(p.experience[0].company, "");
   assert.deepEqual(p.experience[0].bullets, ["Led a weekly group of 12."]);
+  // The same title with a line that shows the person was held: the title goes too (review round 3).
+  const q = toEmployerFacingProjection(doc([
+    { title: "Reentry Peer Specialist", company: "Fox Lake Correctional Institution", startDate: "2019", endDate: "2021", bullets: ["Mentored 30 fellow inmates.", "Led a weekly group of 12."] },
+  ]));
+  assert.equal(q.experience[0].title, "");
 });
 
 test("intake keeps ordinary lines and still takes a facility off", () => {
@@ -229,4 +234,42 @@ test("review 2: the profession reading needs the whole title to be an occupation
     const out = formatResumeDownload(doc([{ title: t, company: "Northside Community Partners", startDate: "2015", endDate: "2017", bullets: ["Carried 40 cases."] }]));
     assert.ok(out.includes(t), t);
   }
+});
+
+// ---- Independent review, round 3 ----
+
+test("review 3: letters that happen to spell a record word inside another word are not one", () => {
+  for (const s of ["Implemented joinMaterials for the CAD exporter.", "Traduit les paroles de chansons pour les sous-titres.", "Applied the parol evidence rule in 30 contract disputes.", "Lifelong resident of the county.", "Wrote the terminMatesSync job in Go."]) {
+    assert.equal(isRecordSensitive(s), false, s);
+  }
+  // Paired with real disclosures, which are still caught.
+  for (const s of ["I was reparoled in 2021.", "Formerly-incarcerated mentor.", "Ex-inmate peer tutor.", "Supervised release ended; no longer a parolee.", "Co-convicted in 2012.", "Held in pre-trial detention.", "Fellow inmates elected me."]) {
+    assert.equal(isRecordSensitive(s), true, s);
+  }
+  const out = formatResumeDownload(doc([{ title: "CAD Developer", company: "Tallgrass Software", startDate: "2019", endDate: "2023", bullets: ["Implemented joinMaterials for the CAD exporter.", "I was reparoled in 2021."] }]));
+  assert.ok(out.includes("joinMaterials"));
+  assert.ok(!out.includes("reparoled"));
+});
+
+test("review 3: a staff-sounding title in an entry that shows the person was held is blanked; the same title on a staff job stays", () => {
+  const TITLE = "Jail Housing Unit Peer Liaison";
+  assert.equal(isJusticeProfessionTitle(TITLE), true, "the title alone is ambiguous");
+  const inside = { title: TITLE, company: "Lake County Jail", startDate: "2015", endDate: "2017", bullets: ["Elected by fellow inmates to represent our housing unit.", "Ran a weekly meeting of 30 people."] };
+  const staff = { title: TITLE, company: "Lake County Sheriff's Office", startDate: "2015", endDate: "2017", bullets: ["Hired to connect 4 housing units with reentry providers.", "Ran a weekly meeting of 30 people."] };
+  assert.equal(hasInsideContext(inside.bullets), true);
+  assert.equal(hasInsideContext(staff.bullets), false);
+  const a = formatResumeDownload(doc([inside, { title: "Cashier", company: "Corner Market", startDate: "2018", endDate: "2020", bullets: ["Ran a register."] }]));
+  assert.ok(!a.includes(TITLE), a);
+  assert.ok(!/jail|inmate/i.test(a), a);
+  const b = formatResumeDownload(doc([staff]));
+  assert.ok(b.includes(TITLE), b);
+  // Intake reads the same way.
+  const r: any = profileToResume({ full_name: "Dana Example", work_history: [
+    { title: TITLE, company: inside.company, start_date: "2015", end_date: "2017", bullets: inside.bullets },
+    { title: TITLE, company: staff.company, start_date: "2018", end_date: "2020", bullets: staff.bullets },
+  ] });
+  assert.equal(r.experience[0].title, "");
+  assert.equal(r.experience[1].title, TITLE);
+  for (const l of ["As an inmate I ran the law library desk.", "While incarcerated, led the unit's GED study group.", "Prison job: 40 hours a week in the laundry.", "Reported to my case manager weekly.", "Trained new workers during my sentence."]) assert.equal(isRecordSensitiveTitleIn("Reentry Peer Specialist", [l]), true, l);
+  for (const l of ["Supervised 120 inmates per shift.", "Carried a caseload of 60 people on probation.", "Wrote release plans for 200 residents a year."]) assert.equal(isRecordSensitiveTitleIn("Correctional Officer", [l]), false, l);
 });

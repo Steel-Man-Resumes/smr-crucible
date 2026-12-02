@@ -13,7 +13,7 @@ import {
 } from "./resumeModel";
 import { computeLineCoverage } from "@/lib/intake-coverage";
 import { summaryInSource } from "@/lib/summary-source";
-import { hasRecordWord, isRecordSensitive, isRecordSensitiveTitle, shieldDots, unshieldDots } from "@/lib/record-words";
+import { hasRecordWord, isRecordSensitive, isRecordSensitiveTitleIn, shieldDots, unshieldDots } from "@/lib/record-words";
 
 // Section headers that must never become education/experience rows if a parser
 // (ours or the AI's) misfiles them (Codex finding 1: "ADDITIONAL" as education).
@@ -91,7 +91,8 @@ function buildProfileDoc(profile: any, rawText?: string): ResumeDocument {
     // sensitive TITLE is blanked the same way.
     const company = isJusticeSensitive(w?.company) ? "" : (w?.company || "").trim();
     // A justice-field profession ("Reentry Case Manager") is a job title, not a record.
-    const title = isRecordSensitiveTitle(w?.title) ? "" : (w?.title || "").trim();
+    const entryLines = [w?.company, ...(Array.isArray(w?.bullets) ? w.bullets : typeof w?.bullets === "string" ? w.bullets.split("\n") : [])];
+    const title = isRecordSensitiveTitleIn(w?.title, entryLines) ? "" : (w?.title || "").trim();
     const rawBullets = Array.isArray(w?.bullets)
       ? w.bullets
       : typeof w?.bullets === "string"

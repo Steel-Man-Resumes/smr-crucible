@@ -1,5 +1,5 @@
 import { hasSpanishRecordWords } from "@crucible/core/src/recordLexicon";
-import { isRecordSensitive, isJusticeProfessionTitle } from "./record-words";
+import { isRecordSensitive, isJusticeProfessionTitle, hasInsideContext } from "./record-words";
 import { groundingSourceWindow } from "./grounding-source-window";
 /**
  * Grounding verifier -- the post-generation truth gate (F2, 2026-08-06).
@@ -602,8 +602,10 @@ export function isJusticeSensitive(s?: string): boolean {
   return !!s && (isRecordSensitive(s) || JUSTICE_ES_RE.test(s) || hasSpanishRecordWords(s));
 }
 /** The title form: a justice-field profession ("Probation Officer") is a job title and stays. */
-export function isJusticeSensitiveTitle(s?: string): boolean {
+export function isJusticeSensitiveTitle(s?: string, entryLines?: ReadonlyArray<string | undefined | null>): boolean {
   if (!s) return false;
+  // Lines in the same entry that show the person was held there end the profession reading.
+  if (isJusticeSensitive(s) && hasInsideContext(entryLines)) return true;
   // Spanish record wording in a title is never read as an English profession.
   if (JUSTICE_ES_RE.test(s) || hasSpanishRecordWords(s)) return true;
   return isJusticeSensitive(s) && !isJusticeProfessionTitle(s);

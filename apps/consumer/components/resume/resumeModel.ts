@@ -11,7 +11,7 @@
  * Dual-read (upgradeToV3 / isV3) keeps both versions loadable everywhere.
  */
 
-import { isRecordSensitive, isRecordSensitiveTitle } from "@/lib/record-words";
+import { isRecordSensitive, isRecordSensitiveTitleIn } from "@/lib/record-words";
 
 export const RESUME_FORMAT_VERSION = 3 as const;
 
@@ -264,7 +264,7 @@ export function toEmployerFacingProjection(doc: AnyResumeDocument): ResumeDocume
     ...e,
     // A justice-field profession is a job title, not a record: it stays, so the
     // job is not dropped below for having no title. Employer and lines are still tested.
-    title: isRecordSensitiveTitle(e.title) ? "" : e.title,
+    title: isRecordSensitiveTitleIn(e.title, [e.company, ...e.bullets]) ? "" : e.title,
     company: isJusticeSensitive(e.company) ? "" : e.company,
     bullets: e.bullets.filter((b) => !isJusticeSensitive(b)),
   }));

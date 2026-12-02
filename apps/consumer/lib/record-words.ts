@@ -19,20 +19,24 @@
 // Whole words and named phrases. Each alternative keeps the inflections the old
 // substring caught on a true record line ("imprisoned", "jailed", "parolee",
 // "convictions", "felonies"), and drops the unrelated words it also caught.
+// Prefixes people put on a record word, with or without a hyphen, stackable ("ex-", "re", "formerly-").
+const P = String.raw`(?:(?:re|un|non|pre|post|ex|de|co|anti|former|formerly|previously|wrongfully|fellow)-?)*`;
 const RECORD_WORD_SOURCE = [
-  // These stems have no ordinary-work word built on them, so any word that
-  // contains one counts, whatever is in front or behind (independent review,
-  // rounds 1 and 2: "reincarcerated", "reparoled", "imprisonments",
-  // "reconvicted"). "Parol" alone is contract law ("parol evidence").
-  String.raw`[\w-]*incarcerat\w*`,
-  String.raw`[\w-]*imprison\w*`,
-  String.raw`[\w-]*parol(?:e|ing)\w*`,
-  String.raw`[\w-]*convict\w*`,
+  // A record word with something in front or behind is still that word
+  // (independent review: "reincarcerated", "reparoled", "imprisonments",
+  // "reconvicted"). The front is a short list of real prefixes, never "any
+  // letters": "joinMaterials" has "inmate" inside it and is a CAD function.
+  // The back is open only where no ordinary word continues the stem; "paroles"
+  // is French for song lyrics, and "parol" alone is contract law.
+  String.raw`${P}incarcerat\w*`,
+  String.raw`${P}imprison\w*`,
+  String.raw`${P}parol(?:e|ed|ee|ees|ing)`,
+  String.raw`${P}convict\w*`,
+  String.raw`${P}inmates?`,
+  String.raw`${P}penitentiar\w*`,
+  String.raw`${P}reformator\w*`,
   // whole word only: "lifelong" has the letters in it
   String.raw`(?:ex-?|non-?)?felon(?:s|y|ies|ious)?`,
-  String.raw`[\w-]*inmate\w*`,
-  String.raw`[\w-]*penitentiar\w*`,
-  String.raw`[\w-]*reformator\w*`,
   // "prisoners of war" is a veterans' phrase, not a record
   String.raw`(?:re-?)?prison(?:s|ed|ing)?`,
   String.raw`prisoners?(?!\s+of\s+war)`,
@@ -127,6 +131,27 @@ export function isJusticeProfessionTitle(title?: string): boolean {
   // word. Anything else ("kitchen", "work detail", "on", "yard") and it is not.
   const words = t.toLowerCase().replace(/[^a-z\s-]/g, " ").split(/[\s-]+/).filter(Boolean);
   return words.length > 0 && words.every((w) => TITLE_WORDS.has(w));
+}
+
+// Lines that show the person was the one held, in an entry whose title reads
+// like a staff job ("Jail Housing Unit Peer Liaison" with "Elected by fellow
+// inmates to represent our housing unit"). Title words alone cannot tell that
+// apart from a paid post; the lines under it can.
+const INSIDE_CONTEXT_RE =
+  /\b(?:fellow|other)\s+(?:inmates?|prisoners?|detainees?|residents?|offenders?)\b|\bas\s+an?\s+(?:inmate|prisoner|detainee|trust(?:ee|y)|resident\s+worker)\b|\bwhile\s+(?:i\s+was\s+)?(?:\w*incarcerated|imprisoned|jailed|locked\s+up|inside|serving|held|detained|in\s+custody)\b|\b(?:my|our)\s+(?:sentence|housing\s+unit|unit|dorm|tier|pod|cell\s*block|cell|block|release|parole|probation|incarceration|case\s*manager|counselor)\b|\bduring\s+my\s+(?:incarceration|sentence|time)\b|\b(?:inmate|prison|jail)\s+(?:job|work\s+(?:detail|assignment|crew)|wage|pay)\b/i;
+
+/** True when the lines of one entry show the person was held there. */
+export function hasInsideContext(lines?: ReadonlyArray<string | undefined | null>): boolean {
+  return !!lines && lines.some((l) => typeof l === "string" && INSIDE_CONTEXT_RE.test(l));
+}
+
+/**
+ * The title test for a whole entry: a profession title stays only when nothing
+ * else in the entry (its employer line, the lines under it) shows the person
+ * was the one held. Callers pass the entry's raw lines, before any filtering.
+ */
+export function isRecordSensitiveTitleIn(title: string | undefined, entryLines: ReadonlyArray<string | undefined | null>): boolean {
+  return isRecordSensitiveTitle(title) || (isRecordSensitive(title) && hasInsideContext(entryLines));
 }
 
 /** The title test the quiet filters use: sensitive, and not a profession. */

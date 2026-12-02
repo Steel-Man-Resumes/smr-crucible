@@ -255,7 +255,7 @@ Return this exact JSON structure (same content, re-emphasized, never expanded):
       summary: summaryCheck.text || edited.summary || "",
       experience: (bulletCheck.experience || []).map((e: any) => ({
         id: e.id || crypto.randomUUID(),
-        title: isJusticeSensitiveTitle(e.title) ? "" : e.title || "",
+        title: isJusticeSensitiveTitle(e.title, [e.company, ...(Array.isArray(e.bullets) ? e.bullets : [])]) ? "" : e.title || "",
         company: isJusticeSensitive(e.company) ? "" : e.company || "",
         startDate: e.startDate || "",
         endDate: e.endDate || "",
