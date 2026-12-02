@@ -36,6 +36,7 @@ import {
   buildTrustedSource,
   isDropMarker,
   isJusticeSensitive,
+  isJusticeSensitiveTitle,
   aggregateVerification,
   verificationNoticeFor,
 } from "@/lib/grounding-verify";
@@ -415,7 +416,7 @@ ${contactName || "Candidate"}`;
         id: crypto.randomUUID(),
         // Blank a justice-sensitive employer/title (a facility name like "Michigan
         // Reformatory") rather than drop the real job -- Codex 4.
-        title: isJusticeSensitive(e.title) ? "" : e.title || "",
+        title: isJusticeSensitiveTitle(e.title) ? "" : e.title || "",
         company: isJusticeSensitive(e.company) ? "" : e.company || "",
         startDate: e.startDate || "",
         endDate: e.endDate || "",

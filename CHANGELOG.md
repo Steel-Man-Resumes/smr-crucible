@@ -1,3 +1,12 @@
+## 2026-12-02: Record-word filters match whole words (local, unreleased)
+
+- The quiet record filters (resume intake, the download and print projection, the legacy text import and the tailored-resume gate) each carried their own copy of a substring list. A substring matches the ordinary words built on it, so "probate", "probationary period", "corrections to the ledger", a school detention and any line naming one Wisconsin town were removed as if they were a record, with no notice. All four now share one whole-word test in `apps/consumer/lib/record-words.ts`.
+- A job title that names a justice-field profession (probation officer, reentry case manager, correctional officer, jail chaplain) stays on the page, so the job is no longer dropped from the download for having no title. The employer and every line under it are still tested.
+- The default is unchanged: a record stays off the page unless the person chooses otherwise. Facility names in the employer slot still come off. "Inmate" and "justice-impacted" are now on the list, and the visible Forge filter now holds back a "penitentiary" entry.
+- The "delete to the end of the sentence" cleaners no longer cross a line break or stop at a decimal point or "St.", which used to leave a fragment or fuse two jobs.
+- Not in this change: telling the person what the quiet filters held back and letting their record choice turn them off. Lines that use a record word in a justice-field job ("supervised 120 inmates") are still removed quietly.
+- No schema migration or production change in this local build.
+
 ## 2026-11-12: Spanish version of the Forge (local, unreleased)
 
 - One site language, English or Spanish, chosen with a switch in the Forge header, on the sign-in page, in Settings (Language / Idioma) and in the t.ROY panel. It lives in a cookie for everyone and in the account for a signed-in person. Existing links keep working: nothing moves to a new URL.

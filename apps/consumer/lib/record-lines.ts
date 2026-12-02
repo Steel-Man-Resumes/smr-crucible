@@ -1,4 +1,5 @@
 import { ES_RECORD_SOURCE } from "@crucible/core/src/recordLexicon";
+import { shieldDots, unshieldDots } from "./record-words";
 /**
  * Record lines in a person's own resume text (Forge).
  *
@@ -12,7 +13,7 @@ import { ES_RECORD_SOURCE } from "@crucible/core/src/recordLexicon";
 // English and Spanish (Spanish version, 2026-11-12): a person's own words come in
 // either language, and the record stays off the page in both. Unaccented
 // spellings are listed too (people type "carcel" and "prision").
-const RECORD_LINE_RE = new RegExp(String.raw`[^\n.]*\b(?:prison|jail|incarcerat(?:ed|ion)?|correctional|inmate|probation|parole|sentence[ds]?|conviction[s]?|convicted|detained|lockup|behind\s+bars|reentry|re-entry|justice[- ]involved|justice[- ]impacted|felon[y]?|c[a\u00e1]rcel|prisi[o\u00f3]n|encarcelad[oa]s?|encarcelamiento|correccional(?:es)?|penitenciar[i\u00ed]a[s]?|penal\s+(?:estatal|federal)|reclus[oa]s?|recluido|libertad\s+(?:condicional|vigilada|supervisada)|condenad[oa]s?|sentenciad[oa]s?|antecedentes\s+penales|reinserci[o\u00f3]n|delito\s+grave|${ES_RECORD_SOURCE})\b[^.\n]*`, "gi");
+const RECORD_LINE_RE = new RegExp(String.raw`[^\n.]*\b(?:prison|jail|incarcerat(?:ed|ion)?|correctional|penitentiar(?:y|ies)|inmate|probation|parole|sentence[ds]?|conviction[s]?|convicted|detained|lockup|behind\s+bars|reentry|re-entry|justice[- ]involved|justice[- ]impacted|felon[y]?|c[a\u00e1]rcel|prisi[o\u00f3]n|encarcelad[oa]s?|encarcelamiento|correccional(?:es)?|penitenciar[i\u00ed]a[s]?|penal\s+(?:estatal|federal)|reclus[oa]s?|recluido|libertad\s+(?:condicional|vigilada|supervisada)|condenad[oa]s?|sentenciad[oa]s?|antecedentes\s+penales|reinserci[o\u00f3]n|delito\s+grave|${ES_RECORD_SOURCE})\b[^.\n]*`, "gi");
 const RECORD_PHRASE_RE = /(?:during|while|following|after)\s+(?:a\s+)?(?:period\s+of\s+)?(?:incarceration|imprisonment|detention|confinement)[^.\n]*/gi;
 
 // A line that starts a job, school or credential entry: it carries a year.
@@ -62,7 +63,9 @@ export function withholdRecordLines(text: string | undefined, keep: boolean): { 
     }
     for (const line of entry) {
       if (line && hasRecordWords(line)) {
-        const cleaned = line.replace(RECORD_PHRASE_RE, "").replace(RECORD_LINE_RE, "").trim();
+        // "St." and "3.8" are not sentence ends: without the shield the cut stopped there
+        // and kept a fragment ("Partnered with St..") as if the person wrote it.
+        const cleaned = unshieldDots(shieldDots(line).replace(RECORD_PHRASE_RE, "").replace(RECORD_LINE_RE, "")).trim();
         withheld.push(line.trim());
         if (cleaned && /[a-z]/i.test(cleaned)) keptLines.push(cleaned);
         continue;

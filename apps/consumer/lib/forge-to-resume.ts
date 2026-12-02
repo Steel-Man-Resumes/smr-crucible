@@ -7,15 +7,21 @@
  * React or browser dependencies.
  */
 
-const INCARCERATION_REGEX =
-  /incarcerat|prison|jail|parole|probat|convict|correct(?:ion|ional)|reentry|re-entry|justice[- ]involved|felon|waupun|penitentiary/i;
+import { hasRecordWord, shieldDots, unshieldDots } from "./record-words";
 
+// Each pattern deletes from the record word to the end of ITS OWN sentence. They
+// used to read "[^.]*\." with no line bound, so a line with no closing period
+// ran on into the next job and stopped at the first decimal point: one résumé
+// came out with a sentence nobody wrote and a job missing. Now a pattern never
+// crosses a line, and a decimal or "St." is not a sentence end.
 function cleanText(text: string): string {
-  return text
-    .replace(/(?:during|while|following|after)\s+(?:a\s+)?(?:period\s+of\s+)?(?:incarceration|imprisonment|detention|confinement)[^.]*\./gi, "")
-    .replace(/(?:I was |was )?incarcerat(?:ed|ion)[^.]*\./gi, "")
-    .replace(/(?:prison|jail|correctional|waupun|penitentiary|detention)[^.]*(?:program|vocational|course|certificate|kitchen|facility)[^.]*\./gi, "")
-    .replace(/(?:parole|probat(?:ion|ionary))\s*(?:officer|agent|supervisor)?[^.]*\./gi, "")
+  return unshieldDots(
+    shieldDots(text)
+      .replace(/\b(?:during|while|following|after)\s+(?:a\s+)?(?:period\s+of\s+)?(?:incarceration|imprisonment|detention|confinement)\b[^.\n]*\.?/gi, "")
+      .replace(/(?:\bI was |\bwas )?\bincarcerat(?:ed|ion)\b[^.\n]*\.?/gi, "")
+      .replace(/\b(?:prison|jail|correctional|penitentiary|detention)\b[^.\n]*\b(?:program|vocational|course|certificate|kitchen|facility)\b[^.\n]*\.?/gi, "")
+      .replace(/\b(?:parole|probation)\b\s*(?:officer|agent|supervisor)?[^.\n]*\.?/gi, "")
+  )
     .replace(/\n{3,}/g, "\n\n")
     .trim();
 }
@@ -126,7 +132,7 @@ export function buildForgeResumeContent(forgeData: {
       startDate: "",
       endDate: "",
       bullets: output.narrative.strengths
-        .filter((s: any) => !INCARCERATION_REGEX.test(s.evidence || ""))
+        .filter((s: any) => !hasRecordWord(s.evidence || ""))
         .map((s: any) => `${s.title}: ${s.evidence}`),
     };
     if (entry.bullets.length) doc.experience.push(entry);
@@ -155,7 +161,7 @@ function parseResumeText(text: string): {
   for (const line of lines) {
     const upper = line.toUpperCase();
 
-    if (INCARCERATION_REGEX.test(line)) continue;
+    if (hasRecordWord(line)) continue;
 
     if (upper.match(/^(PROFESSIONAL\s+)?SUMMARY/)) { currentSection = "summary"; continue; }
     if (upper.match(/^(PROFESSIONAL\s+|WORK\s+)?EXPERIENCE/)) { currentSection = "experience"; continue; }

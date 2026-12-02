@@ -13,9 +13,7 @@ import {
 } from "./resumeModel";
 import { computeLineCoverage } from "@/lib/intake-coverage";
 import { summaryInSource } from "@/lib/summary-source";
-
-const INCARCERATION_REGEX =
-  /incarcerat|prison|jail|parole|probat|convict|correct(?:ion|ional)|reentry|re-entry|justice[- ]involved|felon|waupun|penitentiary|reformatory|house of correction|detention|dept\.? of correction|department of correction/i;
+import { hasRecordWord, isRecordSensitive, isRecordSensitiveTitle, shieldDots, unshieldDots } from "@/lib/record-words";
 
 // Section headers that must never become education/experience rows if a parser
 // (ours or the AI's) misfiles them (Codex finding 1: "ADDITIONAL" as education).
@@ -31,15 +29,10 @@ function isSectionHeaderWord(text?: string): boolean {
   return SECTION_HEADER_WORDS.has(text.trim().toLowerCase().replace(/[:.]+$/, ""));
 }
 
-// Reentry "release" phrasing the base regex misses (Codex finding 1: "Since
-// release in November" leaked into education). Conservative -- requires a temporal
-// preposition so it does NOT catch "press release" or "released a new product".
-const REENTRY_RELEASE_REGEX =
-  /\b(?:since|upon|after|following|before|awaiting)\s+(?:my|his|her|their|the)?\s*release\b|\breleased\s+(?:in|from|on|during)\b/i;
-
+// The record-word test is shared (lib/record-words.ts): whole words and named
+// phrases, so "probate", "probationary period" and a town's name pass.
 function isJusticeSensitive(text?: string): boolean {
-  if (!text) return false;
-  return INCARCERATION_REGEX.test(text) || REENTRY_RELEASE_REGEX.test(text);
+  return isRecordSensitive(text);
 }
 
 /**
@@ -97,7 +90,8 @@ function buildProfileDoc(profile: any, rawText?: string): ResumeDocument {
     // generation doctrine: "list them without mentioning where"). A justice-
     // sensitive TITLE is blanked the same way.
     const company = isJusticeSensitive(w?.company) ? "" : (w?.company || "").trim();
-    const title = isJusticeSensitive(w?.title) ? "" : (w?.title || "").trim();
+    // A justice-field profession ("Reentry Case Manager") is a job title, not a record.
+    const title = isRecordSensitiveTitle(w?.title) ? "" : (w?.title || "").trim();
     const rawBullets = Array.isArray(w?.bullets)
       ? w.bullets
       : typeof w?.bullets === "string"
@@ -221,12 +215,19 @@ export function coverageForProfile(
   };
 }
 
+// Each pattern deletes from the record word to the end of ITS OWN sentence. They
+// used to read "[^.]*\." with no line bound, so a line with no closing period
+// ran on into the next job and stopped at the first decimal point: one résumé
+// came out with a sentence nobody wrote and a job missing. Now a pattern never
+// crosses a line, and a decimal or "St." is not a sentence end.
 function cleanText(text: string): string {
-  return text
-    .replace(/(?:during|while|following|after)\s+(?:a\s+)?(?:period\s+of\s+)?(?:incarceration|imprisonment|detention|confinement)[^.]*\./gi, "")
-    .replace(/(?:I was |was )?incarcerat(?:ed|ion)[^.]*\./gi, "")
-    .replace(/(?:prison|jail|correctional|waupun|penitentiary|detention)[^.]*(?:program|vocational|course|certificate|kitchen|facility)[^.]*\./gi, "")
-    .replace(/(?:parole|probat(?:ion|ionary))\s*(?:officer|agent|supervisor)?[^.]*\./gi, "")
+  return unshieldDots(
+    shieldDots(text)
+      .replace(/\b(?:during|while|following|after)\s+(?:a\s+)?(?:period\s+of\s+)?(?:incarceration|imprisonment|detention|confinement)\b[^.\n]*\.?/gi, "")
+      .replace(/(?:\bI was |\bwas )?\bincarcerat(?:ed|ion)\b[^.\n]*\.?/gi, "")
+      .replace(/\b(?:prison|jail|correctional|penitentiary|detention)\b[^.\n]*\b(?:program|vocational|course|certificate|kitchen|facility)\b[^.\n]*\.?/gi, "")
+      .replace(/\b(?:parole|probation)\b\s*(?:officer|agent|supervisor)?[^.\n]*\.?/gi, "")
+  )
     .replace(/\n{3,}/g, "\n\n")
     .trim();
 }
@@ -283,7 +284,7 @@ export function parseForgeToResume(forgeSession: any): ResumeDocument {
       startDate: "",
       endDate: "",
       bullets: output.narrative.strengths
-        .filter((s: any) => !INCARCERATION_REGEX.test(s.evidence || ""))
+        .filter((s: any) => !hasRecordWord(s.evidence || ""))
         .map((s: any) => `${s.title}: ${s.evidence}`),
     };
     if (entry.bullets.length) doc.experience.push(entry);
@@ -314,7 +315,7 @@ export function parseRushToResume(rushResult: any, targetJob: string): ResumeDoc
       endDate: "",
       bullets: rushResult.bullets
         .map((b: any) => (typeof b === "string" ? b : b.text))
-        .filter((t: string) => t?.trim() && !INCARCERATION_REGEX.test(t)),
+        .filter((t: string) => t?.trim() && !hasRecordWord(t)),
     };
     if (entry.bullets.length) doc.experience.push(entry);
   }
@@ -374,7 +375,7 @@ function parseResumeText(text: string): {
     const upper = line.toUpperCase();
 
     // Skip incarceration content
-    if (INCARCERATION_REGEX.test(line)) continue;
+    if (hasRecordWord(line)) continue;
 
     // Detect section headers
     if (upper.match(/^(PROFESSIONAL\s+)?SUMMARY/)) { currentSection = "summary"; continue; }
