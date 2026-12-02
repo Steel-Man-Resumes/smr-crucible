@@ -5,6 +5,7 @@
 - The default is unchanged: a record stays off the page unless the person chooses otherwise. Facility names in the employer slot still come off. "Inmate" and "justice-impacted" are now on the list, and the visible Forge filter now holds back a "penitentiary" entry.
 - The "delete to the end of the sentence" cleaners no longer cross a line break or stop at a decimal point or "St.", which used to leave a fragment or fuse two jobs.
 - After independent review: a prefixed record word ("reincarcerated", "reconvicted") and a court-ordered "probationary term" are caught; a title that says the person was held ("Kitchen Manager (while jailed)") is never read as a profession; an abbreviation that ends a sentence still ends it; a cleaner never removes the line after a record line.
+- After a second review round: any word built on an unambiguous record stem counts ("reparoled", "imprisonments"), and a title keeps the profession reading only when every word in it is a role word, a justice-field word or a rank word ("Peer Coordinator, prison work detail" and "Kitchen Manager on parole" are blanked).
 - Not in this change: telling the person what the quiet filters held back and letting their record choice turn them off. Lines that use a record word in a justice-field job ("supervised 120 inmates") are still removed quietly.
 - No schema migration or production change in this local build.
 

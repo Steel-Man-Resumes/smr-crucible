@@ -20,21 +20,28 @@
 // substring caught on a true record line ("imprisoned", "jailed", "parolee",
 // "convictions", "felonies"), and drops the unrelated words it also caught.
 const RECORD_WORD_SOURCE = [
-  // A prefix is still the same word: "reincarcerated", "reconvicted", "re-jailed".
-  String.raw`(?:re-?|un|de)?incarcerat\w*`,
+  // These stems have no ordinary-work word built on them, so any word that
+  // contains one counts, whatever is in front or behind (independent review,
+  // rounds 1 and 2: "reincarcerated", "reparoled", "imprisonments",
+  // "reconvicted"). "Parol" alone is contract law ("parol evidence").
+  String.raw`[\w-]*incarcerat\w*`,
+  String.raw`[\w-]*imprison\w*`,
+  String.raw`[\w-]*parol(?:e|ing)\w*`,
+  String.raw`[\w-]*convict\w*`,
+  // whole word only: "lifelong" has the letters in it
+  String.raw`(?:ex-?|non-?)?felon(?:s|y|ies|ious)?`,
+  String.raw`[\w-]*inmate\w*`,
+  String.raw`[\w-]*penitentiar\w*`,
+  String.raw`[\w-]*reformator\w*`,
   // "prisoners of war" is a veterans' phrase, not a record
-  String.raw`(?:re-?)?(?:im)?prison(?:s|ed|ing|ment)?`,
+  String.raw`(?:re-?)?prison(?:s|ed|ing)?`,
   String.raw`prisoners?(?!\s+of\s+war)`,
   String.raw`(?:re-?)?jail(?:s|ed|ing|house)?`,
-  String.raw`inmates?`,
-  String.raw`parol(?:e|ed|ee|ees)`,
   // "probation", never "probate". "Probationary" is a record word unless it is
   // the workplace kind ("probationary period", "probationary firefighter").
   String.raw`probation(?:er|ers)?`,
   String.raw`probationary(?!\s+(?:period|periods|employee|employees|employment|firefighter|firefighters|hire|hires|status|review|reviews|member|members|teacher|teachers|nurse|officer|officers|license|training|phase)\b)`,
   String.raw`probationary\s+(?:period|term|status)\s+(?:imposed|ordered|set|required)\b`,
-  String.raw`(?:re-?)?convict(?:s|ed|ing|ion|ions)?`,
-  String.raw`felon(?:s|y|ies)?`,
   // a place of confinement or its agency, never "a correction to the report"
   String.raw`correctional`,
   String.raw`house\s+of\s+corrections?`,
@@ -46,8 +53,6 @@ const RECORD_WORD_SOURCE = [
   String.raw`corrections(?!\s+(?:to|on|of|before|after|for|when|as|and|were|was|are|is|made|needed)\b)`,
   // "served 4 years in correction", never "trained in correction of errors"
   String.raw`in\s+correction(?!\s+of\b)`,
-  String.raw`penitentiar(?:y|ies)`,
-  String.raw`reformator(?:y|ies)`,
   // held somewhere. A school detention and a stormwater detention basin pass.
   String.raw`(?<!school\s)(?<!lunch\s)(?<!water\s)(?<!stormwater\s)detention(?!\s+(?:basin|basins|pond|ponds|tank|tanks|vault|vaults)\b)`,
   String.raw`re-?entry`,
@@ -94,6 +99,17 @@ const HELD_PERSON_RE = /\b(?:inmates?|\w*incarcerated|(?:re-?)?(?:imprisoned|jai
 const TITLE_DISCLOSURE_RE =
   /\b(?:while|whilst|during|when|until|since|after|before|as\s+an?|my|i|me|was|were|am|serv(?:e|ed|ing)|sentenc\w*|term|time|held|custody|locked|inside|released?|estuve|estaba|fui|preso|presa|c[a\u00e1]rcel|prisi[o\u00f3]n|encarcelad\w*|reclus\w*|condenad\w*)\b|[()\[\]]/i;
 
+const TITLE_WORDS = new Set(
+  (
+    // role words (STAFF_ROLE_RE, one word at a time)
+    "officer agent case manager worker director coordinator specialist counselor counsellor attorney lawyer paralegal chaplain advocate organizer administrator analyst navigator social nurse warden sergeant lieutenant captain deputy superintendent investigator liaison " +
+    // the justice field
+    "probation parole correctional corrections correction reentry re entry jail prison detention juvenile pretrial pre trial felony justice involved impacted court courts legal defender public " +
+    // rank, unit and joining words
+    "senior lead chief assistant associate supervisor supervising youth adult community field unit program programs services service peer support education ministry employment workforce housing development clinic of for and the i ii iii"
+  ).split(" ")
+);
+
 /**
  * True for a job TITLE that names a justice-field profession. The quiet filters
  * keep such a title; they still test the employer and every line under it. So a
@@ -104,7 +120,13 @@ export function isJusticeProfessionTitle(title?: string): boolean {
   if (!title) return false;
   const t = title.trim();
   if (!t || t.length > 80) return false;
-  return isRecordSensitive(t) && STAFF_ROLE_RE.test(t) && !HELD_PERSON_RE.test(t) && !RELEASE_RE.test(t) && !TITLE_DISCLOSURE_RE.test(t);
+  if (!isRecordSensitive(t) || !STAFF_ROLE_RE.test(t) || HELD_PERSON_RE.test(t) || RELEASE_RE.test(t) || TITLE_DISCLOSURE_RE.test(t)) return false;
+  // The WHOLE title has to read as an occupation (independent review, round 2:
+  // "Peer Coordinator, prison work detail", "Kitchen Manager on parole"). Every
+  // word must be a role word, a justice-field word or a plain rank or unit
+  // word. Anything else ("kitchen", "work detail", "on", "yard") and it is not.
+  const words = t.toLowerCase().replace(/[^a-z\s-]/g, " ").split(/[\s-]+/).filter(Boolean);
+  return words.length > 0 && words.every((w) => TITLE_WORDS.has(w));
 }
 
 /** The title test the quiet filters use: sensitive, and not a profession. */

@@ -193,3 +193,40 @@ test("review 1: a cleaner never eats the line after a record line", async () => 
   assert.ok(b.includes("Packed 40 orders per shift"), b.slice(0, 600));
   assert.ok(!/probation/i.test(b), b.slice(0, 600));
 });
+
+// ---- Independent review, round 2 ----
+
+test("review 2: any inflection of an unambiguous record stem is caught, on intake, download and the visible filter", () => {
+  for (const s of ["I was reparoled in 2021.", "I earned my GED between imprisonments.", "Unparoled until 2019.", "Two reimprisonments set me back.", "Ex-felon now mentoring others.", "Preconviction I drove trucks.", "Inmates' council secretary", "GED earned between imprisonments"]) {
+    assert.equal(isRecordSensitive(s), true, s);
+  }
+  // The contract-law term and the other innocent controls still pass.
+  for (const s of ["Applied the parol evidence rule in 30 contract disputes.", "Probate Paralegal", "Ran jailbreak detection tests on 14 apps.", "Organized the yearly remembrance for prisoners of war and the missing."]) {
+    assert.equal(isRecordSensitive(s), false, s);
+  }
+  for (const bullet of ["I was reparoled in 2021.", "I earned my GED between imprisonments."]) {
+    const job = { title: "Warehouse Clerk", company: "Midstate Distribution", startDate: "2019", endDate: "2023", bullets: [bullet, "Packed 40 orders per shift."] };
+    const out = formatResumeDownload(doc([job], { education: [{ credential: "GED earned between imprisonments", institution: "Adult Learning Center" }] }));
+    assert.ok(!/reparoled|imprisonments/i.test(out), out);
+    assert.ok(out.includes("Packed 40 orders per shift."));
+    const r: any = profileToResume({ full_name: "Dana Example", work_history: [{ title: "Warehouse Clerk", company: "Midstate Distribution", start_date: "2019", end_date: "2023", bullets: [bullet, "Packed 40 orders per shift."] }] });
+    assert.deepEqual(r.experience[0].bullets, ["Packed 40 orders per shift."]);
+    assert.ok(!/reparoled|imprisonments/i.test(withholdRecordLines(`Warehouse Clerk | Midstate Distribution | 2019 - 2023\n- ${bullet}\n- Packed 40 orders per shift.`, false).kept));
+  }
+});
+
+test("review 2: the profession reading needs the whole title to be an occupation", () => {
+  for (const t of ["Peer Coordinator, prison work detail", "Kitchen Manager on parole", "Prison Yard Captain", "Laundry Coordinator, County Jail", "Shift Manager under probation", "Reentry Specialist (participant)", "Dorm Captain, Correctional Center"]) {
+    assert.equal(isJusticeProfessionTitle(t), false, t);
+    for (const employer of ["Harbor Foods", "Stateville Correctional Center"]) {
+      const out = formatResumeDownload(doc([{ title: t, company: employer, startDate: "2015", endDate: "2017", bullets: ["Ran a crew of 9."] }, { title: "Cashier", company: "Corner Market", startDate: "2018", endDate: "2020", bullets: ["Ran a register."] }]));
+      assert.ok(!out.includes(t), `${t} | ${employer}`);
+      assert.ok(!/parole|prison|jail|probation|correctional/i.test(out), out);
+    }
+  }
+  for (const t of ["Parole Agent", "Reentry Case Manager", "Probation Officer", "Senior Probation and Parole Officer", "Correctional Officer II", "Jail Chaplain", "Director of Reentry Services", "Justice-Involved Youth Program Coordinator", "Felony Paralegal", "Juvenile Detention Counselor", "Re-entry Employment Specialist"]) {
+    assert.equal(isJusticeProfessionTitle(t), true, t);
+    const out = formatResumeDownload(doc([{ title: t, company: "Northside Community Partners", startDate: "2015", endDate: "2017", bullets: ["Carried 40 cases."] }]));
+    assert.ok(out.includes(t), t);
+  }
+});
