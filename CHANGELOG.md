@@ -1,3 +1,12 @@
+## 2026-12-02: Check it again keeps the person's own resume (local, unreleased)
+
+- A signed-in "check it again" on an account with no stored profile checked the resume against nothing, signed that, and handed the empty source back to the page. Every later save then asked the person to defend every line of the resume they brought, and the list grew. The recheck now reads the person's words from the newest version the server itself saved as verified for the same run. It never reads them from the request, never from another run and never from an unverified version.
+- A version already saved with an empty source no longer hides the older good one, so a run that hit this can recover on its next check.
+- The record choice in force at the time of the check is applied again to a recovered source. It can only take lines away.
+- A Forge build's mark that each unchanged job was already checked against the person's page now survives a recheck, so "Is this job right?" cards no longer come back on jobs that did not change. The mark is read from the server's verified version, never from the request, and a changed job still asks.
+- Not in this change: an account with no stored profile and no verified version for the run still gets the strict check against nothing.
+- No schema migration or production change in this local build.
+
 ## 2026-11-12: Spanish version of the Forge (local, unreleased)
 
 - One site language, English or Spanish, chosen with a switch in the Forge header, on the sign-in page, in Settings (Language / Idioma) and in the t.ROY panel. It lives in a cookie for everyone and in the account for a signed-in person. Existing links keep working: nothing moves to a new URL.

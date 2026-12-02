@@ -42,7 +42,8 @@
  * database.
  */
 
-import { recordChoiceFrom } from "./record-choice";
+import { keepSourceRecordLines, recordChoiceFrom, type RecordChoice } from "./record-choice";
+import { withholdRecordLines } from "./record-lines";
 import { NO_PERSON_EVIDENCE } from "./person-evidence-shape";
 import { buildTrustedSource } from "./grounding-verify";
 import type { verifyGrounding as VerifyFn } from "./grounding-verify";
@@ -174,6 +175,36 @@ async function heldRevisionFor(userId: string, runId: string, store: RevisionSto
   return rev;
 }
 
+const hasSource = (s: Pick<WriterSource, "ownWords" | "ownResumeText"> | null | undefined): boolean =>
+  !!s && (!!String(s.ownWords ?? "").trim() || !!String(s.ownResumeText ?? "").trim());
+
+/**
+ * The person's own words for a run when the account has no stored profile (or
+ * an empty one): the newest version the server itself saved as verified for
+ * this same run that still carries them. Never a request's text. The record
+ * choice in force now is applied again, which can only take lines away.
+ */
+async function sourceFromRun(userId: string, runId: string, store: RevisionStore, latest: ArtifactRevision | null, choice: RecordChoice): Promise<WriterSource | null> {
+  const forge = pickForgeArtifact(await store.listResumeArtifacts(userId));
+  if (!forge) return null;
+  const all = store.listRevisions ? await store.listRevisions(userId, forge.id).catch(() => []) : [];
+  const newestFirst = [...(latest ? [latest] : []), ...[...all].sort((a, b) => b.revision_number - a.revision_number)];
+  for (const rev of newestFirst) {
+    const ev = (rev.evidence ?? null) as Partial<RevisionEvidence> | null;
+    if (!ev || ev.writerVerified !== true || ev.runId !== runId || !ev.written) continue;
+    const found = { ownWords: typeof ev.ownWords === "string" ? ev.ownWords : "", ownResumeText: typeof ev.ownResumeText === "string" ? ev.ownResumeText : "" };
+    if (!hasSource(found)) continue;
+    const keep = keepSourceRecordLines(choice);
+    return {
+      ownWords: withholdRecordLines(found.ownWords, keep).kept,
+      ownResumeText: withholdRecordLines(found.ownResumeText, keep).kept,
+      credentialsAnswer: typeof ev.credentialsAnswer === "string" ? ev.credentialsAnswer : "",
+      credentialRows: Array.isArray(ev.credentialRows) ? ev.credentialRows : [],
+    };
+  }
+  return null;
+}
+
 /** The run a stored artifact's check is bound to (an artifact has no Forge run of its own). */
 export function artifactRunId(artifactId: string): string {
   return `artifact:${artifactId}`;
@@ -207,21 +238,35 @@ export async function recheckDocs(input: unknown, userId: string | null, deps: R
     // server-held documents of this run (review N2).
     const store = deps.store;
     if (!store) return { ok: false, status: 500, error: "We couldn't check it just now." };
-    const held: WriterSource =
-      (store.serverSource ? await store.serverSource(userId, source.keepInsideLines === true, recordChoiceFrom(source.recordChoice, source.keepInsideLines)) : null) ?? { ownWords: "", ownResumeText: "", credentialsAnswer: "", credentialRows: [] };
+    const choice = recordChoiceFrom(source.recordChoice, source.keepInsideLines);
+    const fromProfile = store.serverSource ? await store.serverSource(userId, source.keepInsideLines === true, choice) : null;
     const heldRev = await heldRevisionFor(userId, runId, store);
     const heldEv = (heldRev?.evidence ?? null) as Partial<RevisionEvidence> | null;
+    // An account can reach this page with no stored profile. Its own words are
+    // then the ones the server saved, verified, for this run: never nothing,
+    // which would ask the person to defend every line of their own resume.
+    const held: WriterSource =
+      (hasSource(fromProfile) ? fromProfile : await sourceFromRun(userId, runId, store, heldRev, choice)) ??
+      fromProfile ?? { ownWords: "", ownResumeText: "", credentialsAnswer: "", credentialRows: [] };
     const written = heldEv?.written ? { resume: heldEv.written.resume, letter: heldEv.written.letter } : checked;
     // Round 3 (review r1 H2): the kind of this run, from the version the server
     // holds for it; with none, the server cannot tell ("unknown": stricter rule).
     const kind: SourceKind = heldRev ? revisionKind(heldRev) : "unknown";
+    // A Forge build's "each unchanged job was already checked against the
+    // person's page" mark belongs to the run. It is read from the verified
+    // version the server holds for this run, never from the request, and only
+    // while the run's kind still allows it.
+    const assisted = rewordingAFor(kind) && (heldEv?.grounding as { forgeAssisted?: unknown } | null | undefined)?.forgeAssisted === true;
     const grounding = withRewording(
-      await runCheck(
-        checked,
-        { resumeText: [held.ownResumeText, held.ownWords].filter(Boolean).join("\n\n"), credentialsNote: held.credentialsAnswer || undefined, extra: answers },
-        deps.verify,
-        rewordingAFor(kind)
-      ),
+      {
+        ...(await runCheck(
+          checked,
+          { resumeText: [held.ownResumeText, held.ownWords].filter(Boolean).join("\n\n"), credentialsNote: held.credentialsAnswer || undefined, extra: answers },
+          deps.verify,
+          rewordingAFor(kind)
+        )),
+        ...(assisted ? { forgeAssisted: true } : {}),
+      },
       kind
     );
     const signed = sign(written, grounding, userId, runId, held, deps);
