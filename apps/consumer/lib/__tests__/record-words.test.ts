@@ -20,6 +20,7 @@ test("true record lines are still caught", () => {
     "Imprisoned from 2011 to 2015.",
     "Served 4 years in corrections.",
     "Served 4 years in Waupun.",
+    "Served 4 years in correction.",
     "Wisconsin Department of Corrections",
     "Dept. of Correction",
     "Milwaukee House of Correction",
@@ -41,6 +42,7 @@ test("ordinary words built on the same stems pass", () => {
     "Completed the 90-day probationary period with zero safety incidents.",
     "Made corrections to ledgers and reconciled 12 accounts every month.",
     "Logged correction of errors on 300 work orders.",
+    "Trained new clerks in correction of billing errors.",
     "Taught posture correction exercises to 15 patients a day.",
     "Supervised after-school detention twice a week.",
     "Designed stormwater detention basins for 9 subdivisions.",
@@ -138,4 +140,56 @@ test("the visible filter now holds back a penitentiary entry", () => {
   const { kept, withheld } = withholdRecordLines("Groundskeeper | Federal Penitentiary Camp | 2014 - 2016\n- Mowed 40 acres.", false);
   assert.equal(kept, "");
   assert.equal(withheld.length, 1);
+});
+
+// ---- Independent review, round 1 (four findings) ----
+
+test("review 1: a prefixed record word is still a record word, on every quiet path", () => {
+  for (const s of ["I was reincarcerated in 2021.", "I was reconvicted in 2021.", "Re-incarcerated for 8 months.", "Rejailed over a missed fee.", "I completed a probationary term imposed by the court.", "GED earned while reincarcerated", "Welding while reincarcerated"]) {
+    assert.equal(isRecordSensitive(s), true, s);
+  }
+  const bullet = "Returned to packing after I was reincarcerated.";
+  const job = { title: "Warehouse Clerk", company: "Midstate Distribution", startDate: "2019", endDate: "2023", bullets: [bullet, "Packed 40 orders per shift."] };
+  const p = toEmployerFacingProjection(doc([job], { education: [{ credential: "GED earned while reincarcerated", institution: "Adult Learning Center" }], skills: ["Welding while reincarcerated", "Forklift"] }));
+  assert.deepEqual(p.experience[0].bullets, ["Packed 40 orders per shift."]);
+  assert.equal(p.education.length, 0);
+  assert.deepEqual(p.skills, ["Forklift"]);
+  const r: any = profileToResume({ full_name: "Dana Example", work_history: [{ title: "Warehouse Clerk", company: "Midstate Distribution", start_date: "2019", end_date: "2023", bullets: [bullet, "Packed 40 orders per shift."] }] });
+  assert.deepEqual(r.experience[0].bullets, ["Packed 40 orders per shift."]);
+  assert.ok(!/reincarcerated/i.test(formatResumeDownload(doc([job]))));
+  assert.equal(withholdRecordLines("Warehouse Clerk | Midstate Distribution | 2019 - 2023\n- I was reincarcerated in 2021.\n- Packed 40 orders per shift.", false).kept.includes("reincarcerated"), false);
+});
+
+test("review 1: a title that tells the person was held is never read as a profession", () => {
+  for (const t of ["Kitchen Manager (while jailed)", "Peer Coordinator while serving my prison term", "Reentry Coordinator (estuve en prisi\u00f3n)", "Program Director during my incarceration", "Unit Manager, jailed 2015 - 2017", "Coordinator as an inmate", "Lead Specialist, convicted felon"]) {
+    assert.equal(isJusticeProfessionTitle(t), false, t);
+    assert.equal(isRecordSensitiveTitle(t), true, t);
+  }
+  for (const employer of ["Harbor Foods", "Stateville Correctional Center"]) {
+    const p = toEmployerFacingProjection(doc([{ title: "Kitchen Manager (while jailed)", company: employer, startDate: "2015", endDate: "2017", bullets: ["Ran a crew of 9."] }]));
+    assert.equal(p.experience[0].title, "", employer);
+    const kept = toEmployerFacingProjection(doc([{ title: "Probation Officer", company: employer, startDate: "2015", endDate: "2017", bullets: ["Carried 60 cases."] }]));
+    assert.equal(kept.experience[0].title, "Probation Officer", employer);
+    assert.equal(kept.experience[0].company, employer === "Harbor Foods" ? employer : "");
+  }
+  assert.equal(isRecordSensitiveTitle("Reentry Case Manager"), false);
+});
+
+test("review 1: an abbreviation that ends a sentence still ends it", () => {
+  const { kept } = withholdRecordLines("I worked at Acme Inc. I was in prison.", false);
+  assert.equal(kept, "I worked at Acme Inc.");
+  assert.equal(shieldDots("Acme Inc. I left."), "Acme Inc. I left.");
+  assert.notEqual(shieldDots("Acme Inc. of Ohio"), "Acme Inc. of Ohio");
+});
+
+test("review 1: a cleaner never eats the line after a record line", async () => {
+  const { parseTextToResume } = await import("../../components/resume/resumeParsers");
+  const { buildForgeResumeContent } = await import("../forge-to-resume");
+  const text = "WORK EXPERIENCE\nPacker | Midstate Distribution | 2019 - 2023\nOn probation\nPacked 40 orders per shift\nTrained 3 new hires";
+  const a = JSON.stringify(parseTextToResume(text));
+  assert.ok(a.includes("Packed 40 orders per shift"), a.slice(0, 600));
+  assert.ok(!/probation/i.test(a), a.slice(0, 600));
+  const b = JSON.stringify(buildForgeResumeContent({ forgeOutput: { resume: text } }));
+  assert.ok(b.includes("Packed 40 orders per shift"), b.slice(0, 600));
+  assert.ok(!/probation/i.test(b), b.slice(0, 600));
 });

@@ -603,6 +603,9 @@ export function isJusticeSensitive(s?: string): boolean {
 }
 /** The title form: a justice-field profession ("Probation Officer") is a job title and stays. */
 export function isJusticeSensitiveTitle(s?: string): boolean {
+  if (!s) return false;
+  // Spanish record wording in a title is never read as an English profession.
+  if (JUSTICE_ES_RE.test(s) || hasSpanishRecordWords(s)) return true;
   return isJusticeSensitive(s) && !isJusticeProfessionTitle(s);
 }
 

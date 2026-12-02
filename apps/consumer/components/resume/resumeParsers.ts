@@ -223,10 +223,10 @@ export function coverageForProfile(
 function cleanText(text: string): string {
   return unshieldDots(
     shieldDots(text)
-      .replace(/\b(?:during|while|following|after)\s+(?:a\s+)?(?:period\s+of\s+)?(?:incarceration|imprisonment|detention|confinement)\b[^.\n]*\.?/gi, "")
-      .replace(/(?:\bI was |\bwas )?\bincarcerat(?:ed|ion)\b[^.\n]*\.?/gi, "")
+      .replace(/\b(?:during|while|following|after)[^\S\n]+(?:a[^\S\n]+)?(?:period[^\S\n]+of[^\S\n]+)?(?:incarceration|imprisonment|detention|confinement)\b[^.\n]*\.?/gi, "")
+      .replace(/(?:\bI was |\bwas )?\b(?:re-?)?incarcerat(?:ed|ion)\b[^.\n]*\.?/gi, "")
       .replace(/\b(?:prison|jail|correctional|penitentiary|detention)\b[^.\n]*\b(?:program|vocational|course|certificate|kitchen|facility)\b[^.\n]*\.?/gi, "")
-      .replace(/\b(?:parole|probation)\b\s*(?:officer|agent|supervisor)?[^.\n]*\.?/gi, "")
+      .replace(/\b(?:parole|probation)\b[^\S\n]*(?:officer|agent|supervisor)?[^.\n]*\.?/gi, "")
   )
     .replace(/\n{3,}/g, "\n\n")
     .trim();

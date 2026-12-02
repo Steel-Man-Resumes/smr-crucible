@@ -20,16 +20,20 @@
 // substring caught on a true record line ("imprisoned", "jailed", "parolee",
 // "convictions", "felonies"), and drops the unrelated words it also caught.
 const RECORD_WORD_SOURCE = [
-  String.raw`incarcerat\w*`,
+  // A prefix is still the same word: "reincarcerated", "reconvicted", "re-jailed".
+  String.raw`(?:re-?|un|de)?incarcerat\w*`,
   // "prisoners of war" is a veterans' phrase, not a record
-  String.raw`(?:im)?prison(?:s|ed|ment)?`,
+  String.raw`(?:re-?)?(?:im)?prison(?:s|ed|ing|ment)?`,
   String.raw`prisoners?(?!\s+of\s+war)`,
-  String.raw`jail(?:s|ed|house)?`,
+  String.raw`(?:re-?)?jail(?:s|ed|ing|house)?`,
   String.raw`inmates?`,
   String.raw`parol(?:e|ed|ee|ees)`,
-  // "probation", never "probate" or "probationary period"
+  // "probation", never "probate". "Probationary" is a record word unless it is
+  // the workplace kind ("probationary period", "probationary firefighter").
   String.raw`probation(?:er|ers)?`,
-  String.raw`convict(?:s|ed|ion|ions)?`,
+  String.raw`probationary(?!\s+(?:period|periods|employee|employees|employment|firefighter|firefighters|hire|hires|status|review|reviews|member|members|teacher|teachers|nurse|officer|officers|license|training|phase)\b)`,
+  String.raw`probationary\s+(?:period|term|status)\s+(?:imposed|ordered|set|required)\b`,
+  String.raw`(?:re-?)?convict(?:s|ed|ing|ion|ions)?`,
   String.raw`felon(?:s|y|ies)?`,
   // a place of confinement or its agency, never "a correction to the report"
   String.raw`correctional`,
@@ -40,6 +44,8 @@ const RECORD_WORD_SOURCE = [
   // kitchen"). Only the plain-work wording passes: "made corrections to the
   // ledger", "corrections before month end".
   String.raw`corrections(?!\s+(?:to|on|of|before|after|for|when|as|and|were|was|are|is|made|needed)\b)`,
+  // "served 4 years in correction", never "trained in correction of errors"
+  String.raw`in\s+correction(?!\s+of\b)`,
   String.raw`penitentiar(?:y|ies)`,
   String.raw`reformator(?:y|ies)`,
   // held somewhere. A school detention and a stormwater detention basin pass.
@@ -81,7 +87,12 @@ export function isRecordSensitive(text?: string): boolean {
 const STAFF_ROLE_RE =
   /\b(?:officer|agent|case\s*manager|case\s*worker|manager|director|coordinator|specialist|counselor|counsellor|attorney|lawyer|paralegal|chaplain|advocate|organizer|administrator|analyst|navigator|social\s+worker|nurse|warden|sergeant|lieutenant|captain|deputy|superintendent|investigator|liaison)\b/i;
 // Words that mark the person as the one held, whatever role word follows.
-const HELD_PERSON_RE = /\b(?:inmates?|incarcerated|imprisoned|trust(?:ee|y)|parolee|probationer|offender|resident\s+worker|work\s+release)\b/i;
+const HELD_PERSON_RE = /\b(?:inmates?|\w*incarcerated|(?:re-?)?(?:imprisoned|jailed|convicted)|paroled|detained|detainees?|prisoners?|convicts?|felons?|trust(?:ee|y)|parolees?|probationers?|offender|resident\s+worker|work\s+release)\b/i;
+// A title that tells a story is not a bare job title: "Kitchen Manager (while
+// jailed)", "Peer Coordinator while serving my prison term". Any of these and
+// the profession reading is off. Parentheses and Spanish record words too.
+const TITLE_DISCLOSURE_RE =
+  /\b(?:while|whilst|during|when|until|since|after|before|as\s+an?|my|i|me|was|were|am|serv(?:e|ed|ing)|sentenc\w*|term|time|held|custody|locked|inside|released?|estuve|estaba|fui|preso|presa|c[a\u00e1]rcel|prisi[o\u00f3]n|encarcelad\w*|reclus\w*|condenad\w*)\b|[()\[\]]/i;
 
 /**
  * True for a job TITLE that names a justice-field profession. The quiet filters
@@ -93,7 +104,7 @@ export function isJusticeProfessionTitle(title?: string): boolean {
   if (!title) return false;
   const t = title.trim();
   if (!t || t.length > 80) return false;
-  return isRecordSensitive(t) && STAFF_ROLE_RE.test(t) && !HELD_PERSON_RE.test(t) && !RELEASE_RE.test(t);
+  return isRecordSensitive(t) && STAFF_ROLE_RE.test(t) && !HELD_PERSON_RE.test(t) && !RELEASE_RE.test(t) && !TITLE_DISCLOSURE_RE.test(t);
 }
 
 /** The title test the quiet filters use: sensitive, and not a profession. */
@@ -104,13 +115,20 @@ export function isRecordSensitiveTitle(title?: string): boolean {
 // Periods that do not end a sentence. The "delete to the next period" cleaners
 // used to stop at these, and at a decimal point, and leave a fragment behind
 // ("Partnered with St..") or run on into the next line.
-const ABBREVIATION_DOT_RE = /\b(St|Dr|Mr|Mrs|Ms|Jr|Sr|Inc|Co|Corp|Ltd|No|Mt|Ft|Ave|Blvd|Rd|Dept|vs|approx)\.(?=\s|,|$)/g;
+// Two kinds. One always has a name after it ("St. Luke's", "Dr. Ortiz"). The
+// other closes a name and can also close a sentence ("I worked at Acme Inc. I
+// was ..."): its period is shielded only when the sentence plainly goes on.
+const LEADING_ABBREVIATION_DOT_RE = /\b(St|Dr|Mr|Mrs|Ms|No|Mt|Ft|Dept|vs|approx)\.(?=\s|,|$)/g;
+const TRAILING_ABBREVIATION_DOT_RE = /\b(Jr|Sr|Inc|Co|Corp|Ltd|Ave|Blvd|Rd)\.(?=,|[^\S\n]+[a-z0-9(&-])/g;
 const DECIMAL_DOT_RE = /(\d)\.(?=\d)/g;
 const DOT_PLACEHOLDER = "․";
 
 /** Swap non-sentence periods for a look-alike so a sentence pattern reads past them. */
 export function shieldDots(text: string): string {
-  return text.replace(ABBREVIATION_DOT_RE, `$1${DOT_PLACEHOLDER}`).replace(DECIMAL_DOT_RE, `$1${DOT_PLACEHOLDER}`);
+  return text
+    .replace(LEADING_ABBREVIATION_DOT_RE, `$1${DOT_PLACEHOLDER}`)
+    .replace(TRAILING_ABBREVIATION_DOT_RE, `$1${DOT_PLACEHOLDER}`)
+    .replace(DECIMAL_DOT_RE, `$1${DOT_PLACEHOLDER}`);
 }
 
 /** Undo `shieldDots`. */
