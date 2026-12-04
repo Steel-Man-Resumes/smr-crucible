@@ -118,6 +118,13 @@ export interface ReceiptMeta {
    * an account (signed in, the check uses the server-held source; review N2).
    */
   k?: "check";
+  /**
+   * The record choice the source was built under ("off", "state", "facility").
+   * The source hash does not cover it and a saved row's own label comes from
+   * the page, so the receipt carries it (independent review X15). Receipts
+   * made before this field have none.
+   */
+  rc?: "off" | "state" | "facility";
 }
 
 /** The signed-out run cookie: server-set, HttpOnly, SameSite=Lax, renewed with every generation. */
@@ -181,7 +188,7 @@ function mac(key: Buffer, token: string, written: { resume: string; letter: stri
 export function writerReceipt(
   written: { resume: string; letter: string },
   grounding: unknown,
-  bind?: { userId: string | null; runId: string; source: WriterSource; now?: number; nonce?: string; cookie?: string; kind?: "check" }
+  bind?: { userId: string | null; runId: string; source: WriterSource; now?: number; nonce?: string; cookie?: string; kind?: "check"; choice?: "off" | "state" | "facility" }
 ): string {
   const meta: ReceiptMeta = {
     v: 2,
@@ -192,6 +199,7 @@ export function writerReceipt(
     t: bind?.now ?? Date.now(),
     ...(bind && !bind.userId && bind.cookie ? { c: runCookieHash(bind.cookie) } : {}),
     ...(bind?.kind === "check" ? { k: "check" as const } : {}),
+    ...(bind?.choice ? { rc: bind.choice } : {}),
   };
   const token = b64(JSON.stringify(meta));
   return `${PREFIX}${token}.${mac(currentKey(), token, written, grounding)}`;

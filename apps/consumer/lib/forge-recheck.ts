@@ -42,7 +42,8 @@
  * database.
  */
 
-import { recordChoiceFrom } from "./record-choice";
+import { keepSourceRecordLines, recordChoiceFrom, recordChoiceWords, type RecordChoice } from "./record-choice";
+import { withholdRecordLines } from "./record-lines";
 import { NO_PERSON_EVIDENCE } from "./person-evidence-shape";
 import { buildTrustedSource } from "./grounding-verify";
 import type { verifyGrounding as VerifyFn } from "./grounding-verify";
@@ -50,7 +51,7 @@ import { accountFlags } from "./grounding-accounting";
 import { credentialStatuses, findOverstatedCredentialLines, findOverstatedCredentials } from "./credential-truth";
 import { plainPunctuationText } from "./legal-sanitize";
 import { MAX_RENDER_CHARS } from "./resume-render";
-import { writerReceipt, writerSourceFrom, type WriterSource } from "./writer-receipt";
+import { readReceipt, sourceHash, writerReceipt, writerSourceFrom, type WriterSource } from "./writer-receipt";
 import { computeRevision, editInput, inputFromRevision, revisionRecord, withPersonEvidence, type RevisionEvidence } from "./revision-status";
 import { artifactText, baseRevisionFor, textFromBase } from "./revision-current";
 import { pickForgeArtifact, type RevisionStore, type SavedRevisionSummary } from "./revision-save";
@@ -155,12 +156,13 @@ function sign(
   runId: string,
   source: WriterSource,
   deps: RecheckDeps,
-  kind?: "check"
+  kind?: "check",
+  choice?: RecordChoice
 ): { receipt: string; nonce: string; now: number; runCookie: string | null } {
   const nonce = deps.random();
   const now = (deps.now ?? Date.now)();
   const runCookie = userId ? null : deps.random();
-  const receipt = writerReceipt(written, grounding, { userId, runId, source, nonce, now, ...(runCookie ? { cookie: runCookie } : {}), ...(kind ? { kind } : {}) });
+  const receipt = writerReceipt(written, grounding, { userId, runId, source, nonce, now, ...(runCookie ? { cookie: runCookie } : {}), ...(kind ? { kind } : {}), ...(choice ? { choice } : {}) });
   return { receipt, nonce, now, runCookie };
 }
 
@@ -170,8 +172,119 @@ async function heldRevisionFor(userId: string, runId: string, store: RevisionSto
   if (!forge) return null;
   const rev = await store.getLatestRevision(userId, forge.id);
   const ev = (rev?.evidence ?? null) as Partial<RevisionEvidence> | null;
+  // The row's run label alone is not proof (independent review X8, X11): a save
+  // that matched a known version keeps that version's receipt under the
+  // request's label. The receipt itself must name the run before this row
+  // supplies the run's documents, its kind or its assisted mark.
   if (!rev || !ev || ev.writerVerified !== true || ev.runId !== runId || !ev.written) return null;
+  if (readReceipt(ev.writerReceipt)?.run !== runId) return null;
   return rev;
+}
+
+const hasSource = (s: Pick<WriterSource, "ownWords" | "ownResumeText"> | null | undefined): boolean =>
+  !!s && (!!String(s.ownWords ?? "").trim() || !!String(s.ownResumeText ?? "").trim());
+const hasResume = (s: Pick<WriterSource, "ownResumeText"> | null | undefined): boolean => !!s && !!String(s.ownResumeText ?? "").trim();
+
+/**
+ * A saved version's receipt names this run. The row's own run label is not
+ * enough (independent review X8): a save that matched an already known version
+ * keeps that version's receipt and words and writes the request's run label.
+ */
+function receiptRunIs(ev: Partial<RevisionEvidence> | null, runId: string): boolean {
+  return !!ev && ev.runId === runId && readReceipt(ev.writerReceipt)?.run === runId;
+}
+
+/**
+ * The person's own words a saved version carries, when the server can stand
+ * behind them for THIS run and THIS record choice: verified, labelled with the
+ * run, its receipt signed for the run and over exactly these words, and saved
+ * under the choice in force now. Used as stored: nothing is filtered again, so
+ * it is the source a fresh check under that choice signed. A version saved
+ * under another choice is not used (its words were built for that choice).
+ */
+function boundSource(rev: ArtifactRevision, runId: string, choice: RecordChoice): WriterSource | null {
+  const ev = (rev.evidence ?? null) as Partial<RevisionEvidence> | null;
+  if (!ev || ev.writerVerified !== true || !ev.written || !receiptRunIs(ev, runId)) return null;
+  if (recordChoiceFrom(ev.recordChoice, ev.keepInsideLines) !== choice) return null;
+  const found: WriterSource = {
+    ownWords: typeof ev.ownWords === "string" ? ev.ownWords : "",
+    ownResumeText: typeof ev.ownResumeText === "string" ? ev.ownResumeText : "",
+    credentialsAnswer: typeof ev.credentialsAnswer === "string" ? ev.credentialsAnswer : "",
+    credentialRows: Array.isArray(ev.credentialRows) ? ev.credentialRows : [],
+  };
+  if (!hasSource(found) || readReceipt(ev.writerReceipt)?.src !== sourceHash(found)) return null;
+  // The choice label on a row is written from the page and is not covered by
+  // the receipt (independent review X11). So the words themselves must agree
+  // with the choice in force now: holding back record lines under this choice
+  // must take nothing more out of them. Words built under a looser choice and
+  // labelled with a stricter one fail here.
+  const resume = found.ownResumeText.trim();
+  // Third round (independent review X15): a resume built while record lines
+  // were held back, then labelled "facility" or "state", keeps nothing that
+  // gives it away: the lines are simply gone. New receipts name the choice
+  // they were issued under, and that must be this one. An older receipt names
+  // none; under a choice that keeps record lines it is trusted only when the
+  // resume still holds a record line, which a held-back resume cannot.
+  const issuedUnder = readReceipt(ev.writerReceipt)?.rc;
+  if (issuedUnder) {
+    if (issuedUnder !== choice) return null;
+  } else if (choice !== "off" && withholdRecordLines(found.ownResumeText, false).kept.trim() === resume) {
+    return null;
+  }
+  if (withholdRecordLines(found.ownResumeText, keepSourceRecordLines(choice)).kept.trim() !== resume) return null;
+  // Second round on the same point: "state" and "facility" both keep the whole
+  // resume, and only "state" adds the stand-in employer ("State of Illinois")
+  // to the person's words. So the words must open the way a fresh source under
+  // this choice opens (lib/finish-gate.ts ownWordsFor): the resume, then this
+  // choice's stand-in block or none. A state-built source under a facility
+  // check, or the reverse, fails here.
+  if (resume) {
+    const words = found.ownWords.trim();
+    const opens = (head: string) => words === head || words.startsWith(`${head}\n\n`);
+    const standIn = recordChoiceWords(found.ownResumeText, "state").trim();
+    if (!opens(resume)) return null;
+    if (standIn && opens(`${resume}\n\n${standIn}`) !== (choice === "state")) return null;
+  }
+  return found;
+}
+
+/**
+ * The run's own words when the account's stored profile has none: the newest
+ * saved version that passes `boundSource`. The newest version is read first;
+ * the history is only read when that one does not qualify. `failed` means the
+ * history could not be read: the caller must not sign anything then.
+ */
+async function sourceFromRun(userId: string, runId: string, store: RevisionStore, choice: RecordChoice): Promise<{ source: WriterSource | null; failed: boolean }> {
+  const forge = pickForgeArtifact(await store.listResumeArtifacts(userId));
+  if (!forge) return { source: null, failed: false };
+  const latest = await store.getLatestRevision(userId, forge.id);
+  if (!latest) {
+    // "No version" and "the version table could not be read" look the same
+    // from here (the core reader answers null for both). Ask which it is.
+    if (store.historyReadable && !(await store.historyReadable(userId).catch(() => false))) return { source: null, failed: true };
+    return { source: null, failed: false };
+  }
+  const fromLatest = boundSource(latest, runId, choice);
+  // Under "off" every qualifying version carries the same held-back resume, so
+  // the newest one with a resume is the answer and the history is not read.
+  if ((choice === "off" && hasResume(fromLatest)) || !store.listRevisions) return { source: fromLatest, failed: false };
+  let all: ArtifactRevision[];
+  try {
+    all = await store.listRevisions(userId, forge.id);
+  } catch {
+    return { source: null, failed: true };
+  }
+  // A version that carries the resume is wanted before one that carries only a
+  // goal or a note, however new that one is. Under a choice that keeps record
+  // lines, a version built while they were held back also qualifies and is
+  // shorter: the fullest resume wins, the newest among equals.
+  let best: WriterSource | null = fromLatest;
+  for (const rev of [...all].sort((a, b) => b.revision_number - a.revision_number)) {
+    const found = boundSource(rev, runId, choice);
+    if (!found) continue;
+    if (!best || (hasResume(found) && found.ownResumeText.trim().length > best.ownResumeText.trim().length)) best = found;
+  }
+  return { source: best, failed: false };
 }
 
 /** The run a stored artifact's check is bound to (an artifact has no Forge run of its own). */
@@ -207,24 +320,45 @@ export async function recheckDocs(input: unknown, userId: string | null, deps: R
     // server-held documents of this run (review N2).
     const store = deps.store;
     if (!store) return { ok: false, status: 500, error: "We couldn't check it just now." };
-    const held: WriterSource =
-      (store.serverSource ? await store.serverSource(userId, source.keepInsideLines === true, recordChoiceFrom(source.recordChoice, source.keepInsideLines)) : null) ?? { ownWords: "", ownResumeText: "", credentialsAnswer: "", credentialRows: [] };
+    const choice = recordChoiceFrom(source.recordChoice, source.keepInsideLines);
+    const fromProfile = store.serverSource ? await store.serverSource(userId, source.keepInsideLines === true, choice) : null;
     const heldRev = await heldRevisionFor(userId, runId, store);
     const heldEv = (heldRev?.evidence ?? null) as Partial<RevisionEvidence> | null;
+    // An account can reach this page with no stored profile, or with one that
+    // holds a goal and no resume. Its own words are then the ones the server
+    // saved, verified, for this run: never nothing, which would ask the person
+    // to defend every line of their own resume.
+    let held: WriterSource = fromProfile ?? { ownWords: "", ownResumeText: "", credentialsAnswer: "", credentialRows: [] };
+    if (!hasResume(fromProfile)) {
+      const recovered = await sourceFromRun(userId, runId, store, choice);
+      // The history could not be read: say so, and sign nothing, whether the
+      // profile is empty or holds a goal and no resume. A receipt over a source
+      // with the resume missing is the failure this recovery exists to stop.
+      if (recovered.failed) return { ok: false, status: 503, error: "We couldn't check it just now. Try again in a moment." };
+      if (recovered.source && (hasResume(recovered.source) || !hasSource(fromProfile))) held = recovered.source;
+    }
     const written = heldEv?.written ? { resume: heldEv.written.resume, letter: heldEv.written.letter } : checked;
     // Round 3 (review r1 H2): the kind of this run, from the version the server
     // holds for it; with none, the server cannot tell ("unknown": stricter rule).
     const kind: SourceKind = heldRev ? revisionKind(heldRev) : "unknown";
+    // A Forge build's "each unchanged job was already checked against the
+    // person's page" mark belongs to the run. It is read from the verified
+    // version the server holds for this run (its receipt must name the run),
+    // never from the request, and only while the run's kind still allows it.
+    const assisted = rewordingAFor(kind) && receiptRunIs(heldEv, runId) && (heldEv?.grounding as { forgeAssisted?: unknown } | null | undefined)?.forgeAssisted === true;
     const grounding = withRewording(
-      await runCheck(
-        checked,
-        { resumeText: [held.ownResumeText, held.ownWords].filter(Boolean).join("\n\n"), credentialsNote: held.credentialsAnswer || undefined, extra: answers },
-        deps.verify,
-        rewordingAFor(kind)
-      ),
+      {
+        ...(await runCheck(
+          checked,
+          { resumeText: [held.ownResumeText, held.ownWords].filter(Boolean).join("\n\n"), credentialsNote: held.credentialsAnswer || undefined, extra: answers },
+          deps.verify,
+          rewordingAFor(kind)
+        )),
+        ...(assisted ? { forgeAssisted: true } : {}),
+      },
       kind
     );
-    const signed = sign(written, grounding, userId, runId, held, deps);
+    const signed = sign(written, grounding, userId, runId, held, deps, undefined, choice);
     if (deps.record) await deps.record(userId, runId, signed.nonce, signed.now);
     return { ok: true, grounding, receipt: signed.receipt, written, runCookie: null, evidence: held };
   }
