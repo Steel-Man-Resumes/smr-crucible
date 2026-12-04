@@ -890,7 +890,7 @@ test("L-B: the email line says what really happens", async () => {
 
 test("M-B: generate-docs signs a bound receipt and keeps the newest nonce per run, signed in; the import never saves an unsigned finish", () => {
   const route = src("app", "api", "forge", "generate-docs", "route.ts");
-  assert.match(route, /writerReceipt\(\{ resume, letter: coverLetter \}, grounding, \{\s+userId: userId \?\? null,\s+runId,\s+source: writerSourceFrom\(raw\),\s+nonce,\s+now: issuedAt,\s+cookie: runCookie,\s+\}\)/);
+  assert.match(route, /writerReceipt\(\{ resume, letter: coverLetter \}, grounding, \{\s+userId: userId \?\? null,\s+runId,\s+source: writerSourceFrom\(raw\),\s+nonce,\s+now: issuedAt,\s+cookie: runCookie,\s+choice: recordChoice,\s+\}\)/);
   assert.match(route, /if \(runCookie\) out\.headers\.append\("Set-Cookie", runCookieHeader\(runCookie\)\);/);
   assert.match(route, /if \(userId && runId\) \{[\s\S]*recordWriterReceipt\(userId, runId, nonce, issuedAt\)/);
   assert.match(src("lib", "forge-persist.ts"), /return \{ revision: null, revisionProblem: "no receipt" \}/);
