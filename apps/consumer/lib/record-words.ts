@@ -144,7 +144,14 @@ export function isJusticeProfessionTitle(title?: string): boolean {
 // "Serving" and "held" say custody only with what follows: "serving a
 // sentence", "held in the county jail". Alone they are ordinary work words
 // ("I was serving as shift supervisor", "I was held accountable for ...").
-const SERVING_TIME = String.raw`serving\s+(?:time\b|(?:out\s+)?(?:a|an|my|the)\s+(?:[\w-]+\s+){0,3}(?:sentence|bid|prison\s+term|jail\s+term)\b|\d+\s+(?:years?|months?|days?)\b(?!\s+(?:as|on|in\s+the)\b)|(?:a\s+)?life\b(?!\s*(?:long|time)))`;
+// A length of time is custody only with custody after it: the clause ends
+// there ("I was serving 18 months."), a place of custody follows ("in the
+// county jail"), or a sentence or charge does. "Serving 18 months with the
+// county outreach team" and "2 years in the jail's intake unit" are postings.
+const CLAUSE_END = String.raw`(?=\s*(?:[,.;:)]|$)|\s+(?:for|when|before|after|and|until|where)\b)`;
+const CUSTODY_PLACE = String.raw`(?:custody|(?:[\w.'-]+\s+){0,4}(?:prison|jail|penitentiary|detention|correctional|custody)(?:\s+(?:cent(?:er|re)|facility|institution|complex|camp))?)(?![\w'’-])${CLAUSE_END}`;
+const AFTER_DURATION = String.raw`(?:(?=\s*(?:[,.;:)]|$))|\s+(?:in|at)\s+${CUSTODY_PLACE}|\s+(?:inside|behind\s+bars|locked\s+up)\b|\s+(?:of|on)\s+(?:a|an|my|the)\s+(?:[\w-]+\s+){0,3}(?:sentence|bid|prison\s+term|jail\s+term)\b|\s+for\s+(?:(?:a|an|my)\s+)?(?:[\w-]+\s+){0,3}(?:charges?|convictions?|offenses?|felony|felonies|misdemeanors?|violations?)\b)`;
+const SERVING_TIME = String.raw`serving\s+(?:time(?![\w-])|(?:out\s+)?(?:a|an|my|the)\s+(?:[\w-]+\s+){0,3}(?:sentence|bid(?!\s+(?:package|process|request|proposal|opening))|prison\s+term|jail\s+term)\b|\d+\s+(?:years?|months?|days?)\b${AFTER_DURATION}|(?:a\s+)?life\b(?!\s*(?:long|time)))`;
 const HELD_IN = String.raw`held\s+(?:in|at)\s+(?:custody\b|(?:[\w.'-]+\s+){0,4}(?:prison|jail|penitentiary|detention|correctional|custody)\b)`;
 const INSIDE_CONTEXT_RE = new RegExp(
   [
