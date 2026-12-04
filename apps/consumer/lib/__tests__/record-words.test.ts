@@ -270,6 +270,29 @@ test("review 3: a staff-sounding title in an entry that shows the person was hel
   ] });
   assert.equal(r.experience[0].title, "");
   assert.equal(r.experience[1].title, TITLE);
-  for (const l of ["As an inmate I ran the law library desk.", "While incarcerated, led the unit's GED study group.", "Prison job: 40 hours a week in the laundry.", "Reported to my case manager weekly.", "Trained new workers during my sentence."]) assert.equal(isRecordSensitiveTitleIn("Reentry Peer Specialist", [l]), true, l);
+  for (const l of ["As an inmate I ran the law library desk.", "While incarcerated, led the unit's GED study group.", "Prison job: 40 hours a week in the laundry.", "Trained new workers during my sentence."]) assert.equal(isRecordSensitiveTitleIn("Reentry Peer Specialist", [l]), true, l);
   for (const l of ["Supervised 120 inmates per shift.", "Carried a caseload of 60 people on probation.", "Wrote release plans for 200 residents a year."]) assert.equal(isRecordSensitiveTitleIn("Correctional Officer", [l]), false, l);
+});
+
+// ---- Independent review, round 4 ----
+
+test("review 4: a staff member's 'our unit' keeps the job; a direct 'I was an inmate there' takes the title", () => {
+  const officer = { title: "Probation Officer", company: "Lake County Court Services", startDate: "2015", endDate: "2021", bullets: ["Our unit handled 80 referrals a month.", "Met weekly with my case manager team on 60 open files."] };
+  const out = formatResumeDownload(doc([officer]));
+  assert.ok(out.includes("Probation Officer"), out);
+  assert.ok(out.includes("Our unit handled 80 referrals a month."), out);
+  const TITLE = "Jail Housing Unit Peer Liaison";
+  for (const line of ["I was an inmate there when elected.", "I was incarcerated at the time.", "I was on work release for the last year.", "I had been jailed 3 months when I took this on."]) {
+    const o = formatResumeDownload(doc([{ title: TITLE, company: "Lake County Jail", startDate: "2015", endDate: "2017", bullets: [line, "Ran a weekly meeting of 30 people."] }, { title: "Cashier", company: "Corner Market", startDate: "2018", endDate: "2020", bullets: ["Ran a register."] }]));
+    assert.ok(!o.includes(TITLE), line);
+    assert.ok(!/inmate|incarcerated|jail|work release/i.test(o), o);
+  }
+});
+
+test("review 4: more prefixes and the English plural, next to the lyrics and CAD controls", () => {
+  for (const s of ["I was overincarcerated by six months.", "Both of my paroles were revoked.", "My paroles ended in 2019.", "Two prior paroles.", "Wrongly-convicted and released in 2020.", "Misconvicted in 2011."]) assert.equal(isRecordSensitive(s), true, s);
+  for (const s of ["Traduit les paroles de chansons pour les sous-titres.", "Implemented joinMaterials for the CAD exporter.", "\u00c9crit des paroles pour trois albums."]) assert.equal(isRecordSensitive(s), false, s);
+  const out = formatResumeDownload(doc([{ title: "Subtitler", company: "Studio Nord", startDate: "2019", endDate: "2023", bullets: ["Traduit les paroles de chansons pour les sous-titres.", "Both of my paroles were revoked.", "I was overincarcerated by six months."] }]));
+  assert.ok(out.includes("paroles de chansons"));
+  assert.ok(!/revoked|overincarcerated/.test(out), out);
 });

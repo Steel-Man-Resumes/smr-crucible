@@ -20,7 +20,7 @@
 // substring caught on a true record line ("imprisoned", "jailed", "parolee",
 // "convictions", "felonies"), and drops the unrelated words it also caught.
 // Prefixes people put on a record word, with or without a hyphen, stackable ("ex-", "re", "formerly-").
-const P = String.raw`(?:(?:re|un|non|pre|post|ex|de|co|anti|former|formerly|previously|wrongfully|fellow)-?)*`;
+const P = String.raw`(?:(?:re|un|non|pre|post|ex|de|co|anti|over|under|mis|former|formerly|previously|wrongfully|wrongly|unjustly|fellow)-?)*`;
 const RECORD_WORD_SOURCE = [
   // A record word with something in front or behind is still that word
   // (independent review: "reincarcerated", "reparoled", "imprisonments",
@@ -31,6 +31,10 @@ const RECORD_WORD_SOURCE = [
   String.raw`${P}incarcerat\w*`,
   String.raw`${P}imprison\w*`,
   String.raw`${P}parol(?:e|ed|ee|ees|ing)`,
+  // The English plural ("both of my paroles were revoked"), told from the French
+  // word for lyrics by the words around it.
+  String.raw`(?:my|his|her|their|our|both|two|three|several|multiple|prior|previous|earlier)\s+(?:of\s+(?:my|his|her|their)\s+)?paroles`,
+  String.raw`paroles\s+(?:were|was|had|have|got|ended|revoked)`,
   String.raw`${P}convict\w*`,
   String.raw`${P}inmates?`,
   String.raw`${P}penitentiar\w*`,
@@ -137,8 +141,21 @@ export function isJusticeProfessionTitle(title?: string): boolean {
 // like a staff job ("Jail Housing Unit Peer Liaison" with "Elected by fellow
 // inmates to represent our housing unit"). Title words alone cannot tell that
 // apart from a paid post; the lines under it can.
-const INSIDE_CONTEXT_RE =
-  /\b(?:fellow|other)\s+(?:inmates?|prisoners?|detainees?|residents?|offenders?)\b|\bas\s+an?\s+(?:inmate|prisoner|detainee|trust(?:ee|y)|resident\s+worker)\b|\bwhile\s+(?:i\s+was\s+)?(?:\w*incarcerated|imprisoned|jailed|locked\s+up|inside|serving|held|detained|in\s+custody)\b|\b(?:my|our)\s+(?:sentence|housing\s+unit|unit|dorm|tier|pod|cell\s*block|cell|block|release|parole|probation|incarceration|case\s*manager|counselor)\b|\bduring\s+my\s+(?:incarceration|sentence|time)\b|\b(?:inmate|prison|jail)\s+(?:job|work\s+(?:detail|assignment|crew)|wage|pay)\b/i;
+const INSIDE_CONTEXT_RE = new RegExp(
+  [
+    String.raw`\b(?:fellow|other)\s+(?:inmates?|prisoners?|detainees?|offenders?)\b`,
+    String.raw`\bas\s+an?\s+(?:inmate|prisoner|detainee|trust(?:ee|y)|resident\s+worker)\b`,
+    // a direct statement: "I was an inmate there", "I was incarcerated", "I am on parole"
+    String.raw`\bI\s+(?:was|am|had\s+been|have\s+been)\s+(?:an?\s+|still\s+|then\s+)?(?:inmate|prisoner|detainee|\w*incarcerated|imprisoned|jailed|held|detained|locked\s+up|in\s+(?:custody|prison|jail)|serving|on\s+(?:parole|probation|work\s+release))\b`,
+    String.raw`\bwhile\s+(?:i\s+was\s+)?(?:\w*incarcerated|imprisoned|jailed|locked\s+up|inside|serving|held|detained|in\s+custody)\b`,
+    // possessives that only a held person uses. "Our unit" and "my case manager"
+    // are not on it: a probation officer's unit handles referrals too.
+    String.raw`\b(?:my|our)\s+(?:sentence|housing\s+unit|dorm|tier|pod|cell\s*block|cell|release\s+date|parole|probation|incarceration)\b`,
+    String.raw`\bduring\s+my\s+(?:incarceration|sentence|time\s+(?:inside|served|there))\b`,
+    String.raw`\b(?:inmate|prison|jail)\s+(?:job|work\s+(?:detail|assignment|crew)|wage|pay)\b`,
+  ].join("|"),
+  "i"
+);
 
 /** True when the lines of one entry show the person was held there. */
 export function hasInsideContext(lines?: ReadonlyArray<string | undefined | null>): boolean {
