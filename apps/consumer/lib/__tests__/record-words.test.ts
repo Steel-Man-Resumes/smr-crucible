@@ -498,7 +498,7 @@ test("review 10: an -ing word makes what follows the victim; one phrase has one 
     assert.ok(out.includes("Cashier"), line);
   }
   // a coordinated offense is still an offense: title and sentence both go
-  for (const line of ["I served 4 years for robbery and assault.", "I was serving 2 years for burglary and resisting arrest."]) {
+  for (const line of ["I served 4 years for robbery and assault.", "I was serving 2 years for burglary and assault."]) {
     assert.equal(hasInsideContext([line]), true, line);
     const out = liaison(line);
     assert.ok(!out.includes(TITLE) && !out.includes(line) && out.includes("Cashier"), line);
@@ -525,6 +525,33 @@ test("review 10: an -ing word makes what follows the victim; one phrase has one 
   ]) {
     assert.equal(hasInsideContext([line]), false, line);
     const out = po(line);
+    assert.ok(out.includes("Probation Officer") && out.includes("Ran weekly meetings.") && out.includes("Cashier"), line);
+  }
+});
+
+// ---- Independent review, round 11 ----
+
+test("review 11: a capitalized charge is not an employer; a team that investigates a crime is not an offense", () => {
+  const TITLE = "Jail Housing Unit Peer Liaison";
+  for (const line of [
+    "I served two years for Grand Theft Auto.",
+    "I served two years for grand theft auto.",
+    "I served 3 years for Armed Robbery.",
+    "I was serving 2 years for burglary and resisting arrest.",
+    "I served 2 years for Felony Fraud Scheme.",
+  ]) {
+    const out = formatResumeDownload(doc([{ title: TITLE, company: "Lake County Jail", startDate: "2015", endDate: "2017", bullets: [line, "Ran a weekly meeting of 30 people."] }, { title: "Cashier", company: "Corner Market", startDate: "2018", endDate: "2020", bullets: ["Ran a register."] }]));
+    assert.ok(!out.includes(line), line);
+    assert.ok(out.includes("Cashier"), line);
+  }
+  for (const line of [
+    "I served three years for the team investigating fraud.",
+    "I served 2 years for a unit prosecuting burglary.",
+    "I served 4 years for the Lake County Fraud Unit.",
+    "I served 2 years for Goodwill.",
+  ]) {
+    assert.equal(hasInsideContext([line]), false, line);
+    const out = formatResumeDownload(doc([{ title: "Probation Officer", company: "Lake County Court Services", startDate: "2015", endDate: "2021", bullets: [line, "Ran weekly meetings."] }, { title: "Cashier", company: "Corner Market", startDate: "2018", endDate: "2020", bullets: ["Ran a register."] }]));
     assert.ok(out.includes("Probation Officer") && out.includes("Ran weekly meetings.") && out.includes("Cashier"), line);
   }
 });

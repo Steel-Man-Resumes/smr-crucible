@@ -230,9 +230,14 @@ function servedFor(line: string): ServedFor {
     // The whole phrase has one last word. "the fraud and abuse prevention team" is a team;
     // "robbery and assault" is assault.
     const head = phrase[phrase.length - 1];
-    if (SERVED_FOR_OFFENSE.has(head.toLowerCase())) return "offense";
-    const doing = phrase.some((w) => SERVED_FOR_DOING_RE.test(w));
-    if (!doing && (SERVED_FOR_WORK.has(head.toLowerCase()) || /^[A-Z][a-z]/.test(head))) continue; // a posting
+    const before = phrase.slice(0, -1);
+    // An -ing word before the last word turns it into what was acted on, either way:
+    // "defrauding the state" is no employer, "the team investigating fraud" is no offense.
+    const doing = before.some((w) => SERVED_FOR_DOING_RE.test(w));
+    if (!doing && SERVED_FOR_OFFENSE.has(head.toLowerCase())) return "offense";
+    const names = phrase.some((w) => SERVED_FOR_OFFENSE.has(w.toLowerCase()));
+    if (!doing && SERVED_FOR_WORK.has(head.toLowerCase())) continue; // a posting: "the fraud and abuse prevention team"
+    if (!doing && !names && /^[A-Z][a-z]/.test(head)) continue; // a proper name with no crime word in it ("Grand Theft Auto" has one)
     verdict = "unknown";
   }
   return verdict;
