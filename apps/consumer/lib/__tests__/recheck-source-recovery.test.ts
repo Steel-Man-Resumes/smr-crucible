@@ -54,11 +54,12 @@ async function account(opts: { profile?: string; assisted?: boolean; runId?: str
   const f = fakeRevisionStore(UID, [{ id: FORGE, artifact_type: "resume", target_context: { source: "forge" }, content: resumeTextToDocument(PAGE) as never }], opts.profile);
   const own = writerSourceFrom({ resumeText: opts.upload ?? UPLOAD, recordChoice: opts.recordChoice });
   const grounding = withRewording({ ...BASE, ...(opts.assisted ? { forgeAssisted: true } : {}) }, "given");
-  const save = async (source: typeof own) => {
+  // `built`: the choice the receipt names (the writer stamps the one it built under).
+  const save = async (source: typeof own, built: string | undefined = opts.recordChoice) => {
     const c = cleanRevisionInput(
       { resumeText: PAGE, coverLetterText: "", written: { resume: PAGE, letter: "" }, grounding, writerVerified: opts.verified !== false, runId, ...source,
         ...(opts.recordChoice ? { recordChoice: opts.recordChoice, keepInsideLines: opts.recordChoice === "facility" } : {}),
-        writerReceipt: writerReceipt({ resume: PAGE, letter: "" }, grounding, { userId: UID, runId: opts.receiptRun ?? runId, source, nonce: `${++nonce}`.padStart(32, "0"), now: Date.now() }) },
+        writerReceipt: writerReceipt({ resume: PAGE, letter: "" }, grounding, { userId: UID, runId: opts.receiptRun ?? runId, source, nonce: `${++nonce}`.padStart(32, "0"), now: Date.now(), ...(built ? { choice: built as "off" } : {}) }) },
       { trusted: true }
     );
     assert.ok(c.ok);
@@ -366,7 +367,7 @@ test("X13: state-built words under a facility label, and facility-built words un
 test("X13: under a choice that keeps record lines, a shorter held-back version does not hide the fuller one", async () => {
   const { f, save } = await account({ upload: ILLINOIS, recordChoice: "facility" });
   const full = writerSourceFrom({ resumeText: ILLINOIS, recordChoice: "facility" });
-  await save(writerSourceFrom({ resumeText: ILLINOIS, recordChoice: "off" })); // newer, shorter, saved under the fixture's facility label
+  await save(writerSourceFrom({ resumeText: ILLINOIS, recordChoice: "off" }), "off"); // newer, shorter, saved under the fixture's facility label
   const r = await recheck(f.store, { source: { recordChoice: "facility", keepInsideLines: true } });
   assert.ok(r.ok);
   assert.equal((r.evidence as { ownResumeText: string }).ownResumeText, full.ownResumeText);
@@ -384,4 +385,53 @@ test("X13: no version found while the version table cannot be read is a retry, n
   // The table reads fine and there is simply no version yet: the strict check, as before.
   const ok = await recheckDocs({ kind: "finish", documents: { resume: PAGE, letter: "" }, runId: "run-1", source: {} }, UID, deps({ ...empty.store, historyReadable: async () => true }));
   assert.ok(ok.ok);
+});
+
+// X15: the only saved version was built while record lines were held back, and
+// its row says "facility" or "state". Nothing in the shortened words gives that
+// away, so the receipt has to.
+const heldBackOnly = async (label: "facility" | "state", receiptChoice?: "off" | "state" | "facility", upload = ILLINOIS, built: "off" | "state" | "facility" = "off") => {
+  const { saveFinishRevision } = await import("../revision-save");
+  const f = fakeRevisionStore(UID, [{ id: FORGE, artifact_type: "resume", target_context: { source: "forge" }, content: resumeTextToDocument(PAGE) as never }]);
+  const words = writerSourceFrom({ resumeText: upload, recordChoice: built });
+  const grounding = withRewording(BASE, "given");
+  const receipt = writerReceipt({ resume: PAGE, letter: "" }, grounding, { userId: UID, runId: "run-1", source: words, nonce: `${++nonce}`.padStart(32, "0"), now: Date.now(), ...(receiptChoice ? { choice: receiptChoice } : {}) });
+  const saved = await saveFinishRevision(UID, { resumeText: PAGE, coverLetterText: "", written: { resume: PAGE, letter: "" }, grounding, runId: "run-1", ...words, recordChoice: label, keepInsideLines: label === "facility", writerReceipt: receipt }, { source: "forge_finish" }, f.store);
+  assert.ok(saved.ok, JSON.stringify(saved));
+  assert.equal((f.revs.at(-1)!.evidence as { writerVerified: boolean }).writerVerified, true);
+  const r = await recheck(f.store, { source: { recordChoice: label, keepInsideLines: label === "facility" } });
+  assert.ok(r.ok);
+  return { words, evidence: r.evidence as { ownWords: string; ownResumeText: string }, receipt: r.receipt as string };
+};
+
+test("X15: a single held-back version labelled facility or state is never returned as that choice's evidence (through the real save)", async () => {
+  for (const label of ["facility", "state"] as const) {
+    // an older receipt (names no choice), and a new one that says "off"
+    for (const receiptChoice of [undefined, "off"] as const) {
+      const { words, evidence } = await heldBackOnly(label, receiptChoice);
+      assert.doesNotMatch(words.ownResumeText, /Stateville/, "the fixture really is the shortened resume");
+      assert.deepEqual([evidence.ownWords, evidence.ownResumeText], ["", ""], `${label} label, receipt ${receiptChoice ?? "without a choice"}`);
+    }
+  }
+});
+
+test("X15: a receipt that names this choice is used; an older one is used only when the resume still holds a record line", async () => {
+  // No record line in the upload at all, receipt says facility: the fresh facility source.
+  const named = await heldBackOnly("facility", "facility", UPLOAD, "facility");
+  assert.deepEqual(named.evidence, writerSourceFrom({ resumeText: UPLOAD, recordChoice: "facility" }));
+  // Same words, older receipt: held back or never there cannot be told apart, so not used.
+  const old = await heldBackOnly("facility", undefined, UPLOAD, "facility");
+  assert.equal(old.evidence.ownResumeText, "");
+  // Older receipt, the facility line still in the resume: it cannot have been held back.
+  const kept = await heldBackOnly("facility", undefined, ILLINOIS, "facility");
+  assert.deepEqual(kept.evidence, writerSourceFrom({ resumeText: ILLINOIS, recordChoice: "facility" }));
+});
+
+test("X15: the receipt a recheck signs names the choice it checked under", async () => {
+  for (const c of ["off", "state", "facility"] as const) {
+    const { f } = await account({ upload: ILLINOIS, recordChoice: c });
+    const r = await recheck(f.store, { source: { recordChoice: c, keepInsideLines: c === "facility" } });
+    assert.ok(r.ok);
+    assert.equal(readReceipt(r.receipt)?.rc, c);
+  }
 });

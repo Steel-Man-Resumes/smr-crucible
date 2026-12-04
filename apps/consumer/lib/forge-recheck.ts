@@ -156,12 +156,13 @@ function sign(
   runId: string,
   source: WriterSource,
   deps: RecheckDeps,
-  kind?: "check"
+  kind?: "check",
+  choice?: RecordChoice
 ): { receipt: string; nonce: string; now: number; runCookie: string | null } {
   const nonce = deps.random();
   const now = (deps.now ?? Date.now)();
   const runCookie = userId ? null : deps.random();
-  const receipt = writerReceipt(written, grounding, { userId, runId, source, nonce, now, ...(runCookie ? { cookie: runCookie } : {}), ...(kind ? { kind } : {}) });
+  const receipt = writerReceipt(written, grounding, { userId, runId, source, nonce, now, ...(runCookie ? { cookie: runCookie } : {}), ...(kind ? { kind } : {}), ...(choice ? { choice } : {}) });
   return { receipt, nonce, now, runCookie };
 }
 
@@ -218,6 +219,18 @@ function boundSource(rev: ArtifactRevision, runId: string, choice: RecordChoice)
   // must take nothing more out of them. Words built under a looser choice and
   // labelled with a stricter one fail here.
   const resume = found.ownResumeText.trim();
+  // Third round (independent review X15): a resume built while record lines
+  // were held back, then labelled "facility" or "state", keeps nothing that
+  // gives it away: the lines are simply gone. New receipts name the choice
+  // they were issued under, and that must be this one. An older receipt names
+  // none; under a choice that keeps record lines it is trusted only when the
+  // resume still holds a record line, which a held-back resume cannot.
+  const issuedUnder = readReceipt(ev.writerReceipt)?.rc;
+  if (issuedUnder) {
+    if (issuedUnder !== choice) return null;
+  } else if (choice !== "off" && withholdRecordLines(found.ownResumeText, false).kept.trim() === resume) {
+    return null;
+  }
   if (withholdRecordLines(found.ownResumeText, keepSourceRecordLines(choice)).kept.trim() !== resume) return null;
   // Second round on the same point: "state" and "facility" both keep the whole
   // resume, and only "state" adds the stand-in employer ("State of Illinois")
@@ -345,7 +358,7 @@ export async function recheckDocs(input: unknown, userId: string | null, deps: R
       },
       kind
     );
-    const signed = sign(written, grounding, userId, runId, held, deps);
+    const signed = sign(written, grounding, userId, runId, held, deps, undefined, choice);
     if (deps.record) await deps.record(userId, runId, signed.nonce, signed.now);
     return { ok: true, grounding, receipt: signed.receipt, written, runCookie: null, evidence: held };
   }

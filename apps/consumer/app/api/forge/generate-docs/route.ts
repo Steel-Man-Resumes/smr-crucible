@@ -466,6 +466,7 @@ async function generateDocuments(request: Request, progress?: (event: unknown) =
       nonce,
       now: issuedAt,
       cookie: runCookie,
+      choice: recordChoice,
     });
     if (userId && runId) {
       const { recordWriterReceipt } = await import("@crucible/core");
