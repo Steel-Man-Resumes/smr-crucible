@@ -87,9 +87,9 @@ export function hasRecordWord(text?: string): boolean {
   return !!text && (RECORD_WORD_RE.test(text) || CORRECTIONS_NAME_RE.test(text) || TOWN_AS_FACILITY_RE.test(text));
 }
 
-/** `hasRecordWord`, plus the "since my release" wording. */
+/** `hasRecordWord`, plus the "since my release" wording and time served "for" an offense or an unknown. */
 export function isRecordSensitive(text?: string): boolean {
-  return !!text && (hasRecordWord(text) || RELEASE_RE.test(text));
+  return !!text && (hasRecordWord(text) || RELEASE_RE.test(text) || servedFor(text) !== null);
 }
 
 // A profession in the justice field. "Probation Officer", "Reentry Case
@@ -169,13 +169,17 @@ const INSIDE_CONTEXT_RE = new RegExp(
   "i"
 );
 
-// "Serving 3 years for burglary": the word after "for" names an offense, and
-// no list of offenses is ever complete. So the test runs the other way: time
-// served "for" something is custody unless what follows opens the way an
-// employer or the people served does ("for the county", "for Lake County
-// Court Services", "for youth on probation"). A proper name (capital letter)
-// is read as an employer. An unknown lowercase word is read as an offense.
-const SERVED_FOR_RE = /\b(?:I\s+(?:was|am|had\s+been|have\s+been)\s+(?:still\s+|then\s+)?|while\s+(?:I\s+was\s+)?)serving\s+\d+\s+(?:years?|months?|days?)\s+for\s+([A-Za-z][\w'’-]*)/gi;
+// "Serving 3 years for burglary": what follows "for" is an offense, an
+// employer, or something this file cannot tell. Three answers, not two:
+//   posting  - opens like an employer or the people served ("for the county",
+//              "for Lake County Court Services", "for youth on probation",
+//              "for drug court"). Nothing happens.
+//   offense  - a named offense ("for burglary", "for DUI", "for armed
+//              robbery"). The person was held: the title goes.
+//   unknown  - anything else ("for hospice", "for XYZ"). Not proof of custody,
+//              so the job and its title stay; the one line is held back like
+//              any other record line, because it may name an offense.
+const SERVED_FOR_RE = /\b(?:I\s+(?:was|am|had\s+been|have\s+been)\s+(?:still\s+|then\s+)?|while\s+(?:I\s+was\s+)?)serving\s+\d+\s+(?:years?|months?|days?)\s+for\s+([A-Za-z][\w'’&-]*(?:\s+[A-Za-z][\w'’&-]*){0,3})/gi;
 const SERVED_FOR_WORK = new Set(
   ("the a an our my this that these those their his her its your all both each every some several various multiple many " +
     "one two three four five six seven eight nine ten " +
@@ -183,18 +187,34 @@ const SERVED_FOR_WORK = new Set(
     "court courts probation parole juvenile adult pretrial reentry corrections clients youth veterans people families residents " +
     "students patients customers members participants staff officers agencies departments").split(" ")
 );
-function servedForAnOffense(line: string): boolean {
+const SERVED_FOR_WORK_NOUN = new Set(
+  "court courts program programs team teams unit units office offices services department departments agency agencies division task force clinic council board enforcement administration bureau authority commission center".split(" ")
+);
+const SERVED_FOR_OFFENSE = new Set(
+  ("burglary robbery theft larceny stealing shoplifting assault battery possession distribution trafficking dealing selling " +
+    "fraud forgery embezzlement extortion bribery racketeering perjury conspiracy manslaughter murder homicide arson kidnapping " +
+    "stalking vandalism trespass trespassing escape contempt dui dwi owi oui dwai drug drugs narcotics meth cocaine heroin marijuana " +
+    "weapon weapons firearm firearms gun guns checks").split(" ")
+);
+type ServedFor = "offense" | "unknown" | null;
+function servedFor(line: string): ServedFor {
+  let verdict: ServedFor = null;
   for (const m of line.matchAll(SERVED_FOR_RE)) {
-    const word = m[1];
-    if (/^[A-Z]/.test(word)) continue; // a proper name: an employer
-    if (!SERVED_FOR_WORK.has(word.toLowerCase())) return true;
+    const words = m[1].split(/\s+/);
+    const first = words[0];
+    const lower = words.map((w) => w.toLowerCase());
+    const properName = /^[A-Z][a-z]/.test(first) && !SERVED_FOR_OFFENSE.has(lower[0]);
+    if (lower.some((w) => SERVED_FOR_WORK_NOUN.has(w))) continue; // "for drug court", "for the DUI task force"
+    if (lower.some((w) => SERVED_FOR_OFFENSE.has(w))) return "offense"; // "for a DUI", "for armed robbery"
+    if (properName || SERVED_FOR_WORK.has(lower[0])) continue; // a posting
+    verdict = "unknown";
   }
-  return false;
+  return verdict;
 }
 
 /** True when the lines of one entry show the person was held there. */
 export function hasInsideContext(lines?: ReadonlyArray<string | undefined | null>): boolean {
-  return !!lines && lines.some((l) => typeof l === "string" && (INSIDE_CONTEXT_RE.test(l) || servedForAnOffense(l)));
+  return !!lines && lines.some((l) => typeof l === "string" && (INSIDE_CONTEXT_RE.test(l) || servedFor(l) === "offense"));
 }
 
 /**

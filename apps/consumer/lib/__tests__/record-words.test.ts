@@ -407,3 +407,35 @@ test("review 7: time served for a named offense is custody; 'inside' a workplace
   }
 });
 
+// ---- Independent review, round 8 ----
+
+test("review 8: 'serving N years for X' has three answers: posting, offense, unknown", () => {
+  const po = (line: string) => formatResumeDownload(doc([{ title: "Probation Officer", company: "Lake County Court Services", startDate: "2015", endDate: "2021", bullets: [line, "Ran weekly meetings.", "Closed 40 files a quarter."] }, { title: "Cashier", company: "Corner Market", startDate: "2018", endDate: "2020", bullets: ["Ran a register."] }]));
+  // posting: the job and the line both stay
+  for (const line of ["I was serving 3 years for drug court.", "I was serving 3 years for Hospice of Lake County.", "I was serving 2 years for the DUI task force."]) {
+    assert.equal(hasInsideContext([line]), false, line);
+    const out = po(line);
+    assert.ok(out.includes("Probation Officer") && out.includes(line), line);
+  }
+  // unknown: never proof of custody. The job, its title and its other lines stay; the one line is held back.
+  for (const line of ["I was serving 3 years for hospice.", "I was serving 3 years for XYZ.", "Trained staff while serving 2 years for dispatch."]) {
+    assert.equal(hasInsideContext([line]), false, line);
+    const out = po(line);
+    assert.ok(out.includes("Probation Officer"), line);
+    assert.ok(out.includes("Ran weekly meetings.") && out.includes("Closed 40 files a quarter.") && out.includes("Cashier"), line);
+    assert.ok(!out.includes(line), line);
+  }
+  // offense: the person was held. Title and sentence both stay off the default download.
+  const TITLE = "Jail Housing Unit Peer Liaison";
+  for (const line of ["I was serving 18 months for DUI.", "I was serving 18 months for a DUI.", "I was serving 2 years for Burglary.", "I was serving 4 years for aggravated assault.", "Elected while serving 18 months for OWI."]) {
+    assert.equal(hasInsideContext([line]), true, line);
+    const out = formatResumeDownload(doc([{ title: TITLE, company: "Lake County Jail", startDate: "2015", endDate: "2017", bullets: [line, "Ran a weekly meeting of 30 people."] }, { title: "Cashier", company: "Corner Market", startDate: "2018", endDate: "2020", bullets: ["Ran a register."] }]));
+    assert.ok(!out.includes(TITLE), line);
+    assert.ok(!out.includes(line), line);
+    assert.ok(out.includes("Cashier"), line);
+  }
+  // an offense this file has no word for: the sentence still never prints
+  const out = formatResumeDownload(doc([{ title: TITLE, company: "Lake County Jail", startDate: "2015", endDate: "2017", bullets: ["I was serving 2 years for kiting.", "Ran a weekly meeting of 30 people."] }]));
+  assert.ok(!out.includes("kiting"));
+});
+
