@@ -296,3 +296,39 @@ test("review 4: more prefixes and the English plural, next to the lyrics and CAD
   assert.ok(out.includes("paroles de chansons"));
   assert.ok(!/revoked|overincarcerated/.test(out), out);
 });
+
+// ---- Independent review, round 5 ----
+
+test("review 5: 'serving' and 'held' are work words on their own; with custody after them they take the title", () => {
+  const staff = [
+    "I was serving as shift supervisor for six officers.",
+    "I was held accountable for reviewing each referral.",
+    "Trained 12 new hires while serving as acting unit lead.",
+    "I was serving 3 years as union steward.",
+    "Carried a radio while inside the housing units.",
+    "I have been serving the county for 9 years.",
+  ];
+  for (const line of staff) {
+    assert.equal(hasInsideContext([line]), false, line);
+    const out = formatResumeDownload(doc([{ title: "Probation Officer", company: "Lake County Court Services", startDate: "2015", endDate: "2021", bullets: [line, "Closed 40 files a quarter."] }]));
+    assert.ok(out.includes("Probation Officer"), line);
+    assert.ok(out.includes("Closed 40 files a quarter."), line);
+  }
+  const TITLE = "Jail Housing Unit Peer Liaison";
+  const held = [
+    "I was serving a four-year sentence when elected.",
+    "I was serving time there.",
+    "I was serving 18 months.",
+    "Elected while serving my sentence.",
+    "I was held in the county jail for two years.",
+    "I was held at Lake County Detention Center.",
+    "I was detained there in 2016.",
+    "Earned a GED while inside.",
+  ];
+  for (const line of held) {
+    assert.equal(hasInsideContext([line]), true, line);
+    const out = formatResumeDownload(doc([{ title: TITLE, company: "Lake County Jail", startDate: "2015", endDate: "2017", bullets: [line, "Ran a weekly meeting of 30 people."] }, { title: "Cashier", company: "Corner Market", startDate: "2018", endDate: "2020", bullets: ["Ran a register."] }]));
+    assert.ok(!out.includes(TITLE), line);
+    assert.ok(out.includes("Cashier"), line);
+  }
+});

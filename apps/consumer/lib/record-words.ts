@@ -141,13 +141,18 @@ export function isJusticeProfessionTitle(title?: string): boolean {
 // like a staff job ("Jail Housing Unit Peer Liaison" with "Elected by fellow
 // inmates to represent our housing unit"). Title words alone cannot tell that
 // apart from a paid post; the lines under it can.
+// "Serving" and "held" say custody only with what follows: "serving a
+// sentence", "held in the county jail". Alone they are ordinary work words
+// ("I was serving as shift supervisor", "I was held accountable for ...").
+const SERVING_TIME = String.raw`serving\s+(?:time\b|(?:out\s+)?(?:a|an|my|the)\s+(?:[\w-]+\s+){0,3}(?:sentence|bid|prison\s+term|jail\s+term)\b|\d+\s+(?:years?|months?|days?)\b(?!\s+(?:as|on|in\s+the)\b)|(?:a\s+)?life\b(?!\s*(?:long|time)))`;
+const HELD_IN = String.raw`held\s+(?:in|at)\s+(?:custody\b|(?:[\w.'-]+\s+){0,4}(?:prison|jail|penitentiary|detention|correctional|custody)\b)`;
 const INSIDE_CONTEXT_RE = new RegExp(
   [
     String.raw`\b(?:fellow|other)\s+(?:inmates?|prisoners?|detainees?|offenders?)\b`,
     String.raw`\bas\s+an?\s+(?:inmate|prisoner|detainee|trust(?:ee|y)|resident\s+worker)\b`,
     // a direct statement: "I was an inmate there", "I was incarcerated", "I am on parole"
-    String.raw`\bI\s+(?:was|am|had\s+been|have\s+been)\s+(?:an?\s+|still\s+|then\s+)?(?:inmate|prisoner|detainee|\w*incarcerated|imprisoned|jailed|held|detained|locked\s+up|in\s+(?:custody|prison|jail)|serving|on\s+(?:parole|probation|work\s+release))\b`,
-    String.raw`\bwhile\s+(?:i\s+was\s+)?(?:\w*incarcerated|imprisoned|jailed|locked\s+up|inside|serving|held|detained|in\s+custody)\b`,
+    String.raw`\bI\s+(?:was|am|had\s+been|have\s+been)\s+(?:an?\s+|still\s+|then\s+)?(?:inmate|prisoner|detainee|\w*incarcerated|imprisoned|jailed|detained\b|${HELD_IN}|locked\s+up|in\s+(?:custody|prison|jail)|${SERVING_TIME}|on\s+(?:parole|probation|work\s+release))`,
+    String.raw`\bwhile\s+(?:i\s+was\s+)?(?:\w*incarcerated\b|imprisoned\b|jailed\b|locked\s+up\b|inside(?=\s*(?:[,.;:)]|$))|${SERVING_TIME}|${HELD_IN}|detained\b|in\s+custody\b)`,
     // possessives that only a held person uses. "Our unit" and "my case manager"
     // are not on it: a probation officer's unit handles referrals too.
     String.raw`\b(?:my|our)\s+(?:sentence|housing\s+unit|dorm|tier|pod|cell\s*block|cell|release\s+date|parole|probation|incarceration)\b`,
