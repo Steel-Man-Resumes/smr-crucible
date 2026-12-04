@@ -150,7 +150,7 @@ export function isJusticeProfessionTitle(title?: string): boolean {
 // county outreach team" and "2 years in the jail's intake unit" are postings.
 const CLAUSE_END = String.raw`(?=\s*(?:[,.;:)]|$)|\s+(?:for|when|before|after|and|until|where)\b)`;
 const CUSTODY_PLACE = String.raw`(?:custody|(?:[\w.'-]+\s+){0,4}(?:prison|jail|penitentiary|detention|correctional|custody)(?:\s+(?:cent(?:er|re)|facility|institution|complex|camp))?)(?![\w'’-])${CLAUSE_END}`;
-const AFTER_DURATION = String.raw`(?:(?=\s*(?:[,.;:)]|$))|\s+(?:in|at|inside)\s+${CUSTODY_PLACE}|\s+inside(?=\s*(?:[,.;:)]|$))|\s+(?:behind\s+bars|locked\s+up)\b|\s+(?:of|on)\s+(?:a|an|my|the)\s+(?:[\w-]+\s+){0,3}(?:sentence|bid|prison\s+term|jail\s+term)\b|\s+for\s+(?:(?:a|an|my)\s+)?(?:[\w-]+\s+){0,3}(?:charges?|convictions?|offenses?|felony|felonies|misdemeanors?|violations?)\b)`;
+const AFTER_DURATION = String.raw`(?:(?=\s*(?:[,.;:)]|$))|\s+(?:in|at|inside)\s+${CUSTODY_PLACE}|\s+inside(?=\s*(?:[,.;:)]|$))|\s+(?:behind\s+bars|locked\s+up)\b|\s+(?:of|on)\s+(?:a|an|my|the)\s+(?:[\w-]+\s+){0,3}(?:sentence|bid|prison\s+term|jail\s+term)\b)`;
 const SERVING_TIME = String.raw`serving\s+(?:time(?![\w-])|(?:out\s+)?(?:a|an|my|the)\s+(?:[\w-]+\s+){0,3}(?:sentence|bid(?!\s+(?:package|process|request|proposal|opening))|prison\s+term|jail\s+term)\b|(?:\d+(?:\.\d+)?|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|fifteen|eighteen|twenty|thirty)\s+(?:years?|months?|weeks?|days?)\b${AFTER_DURATION}|(?:a\s+)?life\b(?!\s*(?:long|time)))`;
 const HELD_IN = String.raw`held\s+(?:in|at)\s+(?:custody\b|(?:[\w.'-]+\s+){0,4}(?:prison|jail|penitentiary|detention|correctional|custody)\b)`;
 const INSIDE_CONTEXT_RE = new RegExp(
@@ -191,7 +191,8 @@ const SERVED_FOR_RE = new RegExp(
 );
 // Where the phrase ends.
 const SERVED_FOR_STOP = new Set(
-  "of with in at on to by from under against over during through into but when while before after until as then that which who because so where i he she we they it".split(" ")
+  ("of with in at on to by from under against over during through into onto upon near within inside outside around across toward towards behind beyond between among about above below off out up down past since till than like per via without plus versus vs regarding involving " +
+    "but what when while before after until as then that which who because so where if though although i he she we they it you").split(" ")
 );
 // Employers, kinds of work and the people served.
 const SERVED_FOR_WORK = new Set(
@@ -204,13 +205,19 @@ const SERVED_FOR_WORK = new Set(
     "company firm organization nonprofit non-profit hospital school church ministry shelter union army navy military " +
     "defender defenders victims survivors children seniors tenants workers employees").split(" ")
 );
+// Only words that name a crime and nothing else, in the singular ("code violations",
+// "property crimes" and "billing charges" are also somebody's job). "Checks", "distribution",
+// "narcotics" and "driving" are also ordinary work, so they are not here: a
+// sentence that ends on one of them is "unknown" and costs a line, not a job.
 const SERVED_FOR_OFFENSE = new Set(
-  ("burglary robbery theft larceny stealing shoplifting assault battery possession distribution trafficking dealing selling " +
+  ("burglary robbery theft larceny shoplifting assault battery possession trafficking " +
     "fraud forgery embezzlement extortion bribery racketeering perjury conspiracy manslaughter murder homicide arson kidnapping " +
-    "stalking vandalism trespass trespassing escape contempt failure driving dui dwi owi oui dwai drugs narcotics meth cocaine heroin marijuana " +
-    "weapon weapons firearm firearms gun guns checks " +
-    "charge charges conviction convictions offense offenses felony felonies misdemeanor misdemeanors violation violations").split(" ")
+    "stalking vandalism trespassing contempt arrest dui dwi owi oui dwai " +
+    "charge conviction offense felony misdemeanor violation crime").split(" ")
 );
+// "defrauding the state", "robbing a church": an -ing word makes what follows
+// the victim, not an employer. Such a phrase is never read as a posting.
+const SERVED_FOR_DOING_RE = /^[a-z]{2,}ing$/i;
 type ServedFor = "offense" | "unknown" | null;
 function servedFor(line: string): ServedFor {
   let verdict: ServedFor = null;
@@ -218,16 +225,14 @@ function servedFor(line: string): ServedFor {
     const words = m[1].split(/\s+/);
     if (SERVED_FOR_STOP.has(words[0].toLowerCase())) continue; // not a thing at all ("for as long as ...")
     const end = words.findIndex((w, i) => i > 0 && SERVED_FOR_STOP.has(w.toLowerCase()));
-    // "robbery and assault", "drug and alcohol services": each side of "and" is its own thing.
-    const things = (end === -1 ? words : words.slice(0, end))
-      .join(" ")
-      .split(/\s+(?:and|or)\s+|\s+(?:and|or)$/i)
-      .map((t) => t.trim())
-      .filter(Boolean);
-    const heads = things.map((t) => t.split(" ").pop() as string);
-    if (heads.some((h) => SERVED_FOR_OFFENSE.has(h.toLowerCase()))) return "offense";
-    const last = heads[heads.length - 1];
-    if (SERVED_FOR_WORK.has(last.toLowerCase()) || /^[A-Z][a-z]/.test(last)) continue; // a posting
+    const phrase = end === -1 ? words : words.slice(0, end);
+    while (phrase.length > 1 && /^(?:and|or)$/i.test(phrase[phrase.length - 1])) phrase.pop();
+    // The whole phrase has one last word. "the fraud and abuse prevention team" is a team;
+    // "robbery and assault" is assault.
+    const head = phrase[phrase.length - 1];
+    if (SERVED_FOR_OFFENSE.has(head.toLowerCase())) return "offense";
+    const doing = phrase.some((w) => SERVED_FOR_DOING_RE.test(w));
+    if (!doing && (SERVED_FOR_WORK.has(head.toLowerCase()) || /^[A-Z][a-z]/.test(head))) continue; // a posting
     verdict = "unknown";
   }
   return verdict;

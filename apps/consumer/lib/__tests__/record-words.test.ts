@@ -392,7 +392,6 @@ test("review 7: time served for a named offense is custody; 'inside' a workplace
   const held = [
     "I was serving 3 years for burglary.",
     "I was serving 3 years for armed robbery.",
-    "I was serving 18 months for writing bad checks.",
     "Elected while serving 5 years for possession.",
     "I was serving 18 months inside.",
     "I was serving 18 months inside the county jail.",
@@ -478,5 +477,55 @@ test("review 9: the last word of the phrase after 'for' decides, not a word near
   // spelled-out time is time: custody when the clause ends there, a posting with work after it
   assert.equal(hasInsideContext(["I was serving three years."]), true);
   assert.equal(hasInsideContext(["I was serving three years with the county outreach team."]), false);
+});
+
+// ---- Independent review, round 10 ----
+
+test("review 10: an -ing word makes what follows the victim; one phrase has one last word; ambiguous crime words cost a line, never a job", () => {
+  const TITLE = "Jail Housing Unit Peer Liaison";
+  const liaison = (line: string) => formatResumeDownload(doc([{ title: TITLE, company: "Lake County Jail", startDate: "2015", endDate: "2017", bullets: [line, "Ran a weekly meeting of 30 people."] }, { title: "Cashier", company: "Corner Market", startDate: "2018", endDate: "2020", bullets: ["Ran a register."] }]));
+  const po = (line: string) => formatResumeDownload(doc([{ title: "Probation Officer", company: "Lake County Court Services", startDate: "2015", endDate: "2021", bullets: [line, "Ran weekly meetings."] }, { title: "Cashier", company: "Corner Market", startDate: "2018", endDate: "2020", bullets: ["Ran a register."] }]));
+  // the sentence never prints by default
+  for (const line of [
+    "I served two years for defrauding the state.",
+    "I was serving 3 years for robbing a church.",
+    "Served 2 years for assaulting an officer.",
+    "I was serving 18 months for writing bad checks.",
+    "I served 2 years for drugs.",
+  ]) {
+    const out = liaison(line);
+    assert.ok(!out.includes(line), line);
+    assert.ok(out.includes("Cashier"), line);
+  }
+  // a coordinated offense is still an offense: title and sentence both go
+  for (const line of ["I served 4 years for robbery and assault.", "I was serving 2 years for burglary and resisting arrest."]) {
+    assert.equal(hasInsideContext([line]), true, line);
+    const out = liaison(line);
+    assert.ok(!out.includes(TITLE) && !out.includes(line) && out.includes("Cashier"), line);
+  }
+  // postings: the whole job stays, sentence included
+  for (const line of [
+    "I served two years for the state.",
+    "I served three years for the fraud and abuse prevention team.",
+    "I was serving 3 years for DUI prevention outreach.",
+    "I served 2 years for the homicide unit.",
+  ]) {
+    assert.equal(hasInsideContext([line]), false, line);
+    const out = po(line);
+    assert.ok(out.includes("Probation Officer") && out.includes("Ran weekly meetings.") && out.includes("Cashier"), line);
+    assert.ok(out.includes(line), line);
+  }
+  // work that ends on a word a crime also uses: the job always stays (the line may be held back)
+  for (const line of [
+    "I served 2 years for background checks.",
+    "I served 4 years for food distribution.",
+    "I served 3 years for narcotics.",
+    "I served 3 years for substance abuse.",
+    "I served 2 years for a staffing agency.",
+  ]) {
+    assert.equal(hasInsideContext([line]), false, line);
+    const out = po(line);
+    assert.ok(out.includes("Probation Officer") && out.includes("Ran weekly meetings.") && out.includes("Cashier"), line);
+  }
 });
 
