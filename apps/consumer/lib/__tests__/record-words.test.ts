@@ -439,3 +439,44 @@ test("review 8: 'serving N years for X' has three answers: posting, offense, unk
   assert.ok(!out.includes("kiting"));
 });
 
+// ---- Independent review, round 9 ----
+
+test("review 9: the last word of the phrase after 'for' decides, not a word nearby", () => {
+  const po = (line: string) => formatResumeDownload(doc([{ title: "Probation Officer", company: "Lake County Court Services", startDate: "2015", endDate: "2021", bullets: [line, "Ran weekly meetings."] }, { title: "Cashier", company: "Corner Market", startDate: "2018", endDate: "2020", bullets: ["Ran a register."] }]));
+  // postings: an offense word that only describes the work
+  for (const line of [
+    "I was serving 3 years for DUI prevention outreach.",
+    "I served 3 years for theft prevention.",
+    "I served 4 years for the Department of Human Services.",
+    "Served two years for my country.",
+    "I was serving 3 years for drug court.",
+    "I was serving 2 years for a fraud prevention team.",
+  ]) {
+    assert.equal(hasInsideContext([line]), false, line);
+    const out = po(line);
+    assert.ok(out.includes("Probation Officer") && out.includes("Ran weekly meetings.") && out.includes("Cashier"), line);
+    assert.ok(out.includes(line), line);
+  }
+  // offenses: a work word that only sits after the offense
+  const TITLE = "Jail Housing Unit Peer Liaison";
+  for (const line of [
+    "I was serving 18 months for contempt of court.",
+    "I was serving 18 months for DUI.",
+    "I served 3 years for burglary.",
+    "I was serving three years for burglary.",
+    "Served 18 months for possession of a controlled substance.",
+    "I was serving a year and a half for assault on an officer.",
+    "I was serving 2 years for theft from the county.",
+    "Served six weeks for a probation violation.",
+  ]) {
+    assert.equal(hasInsideContext([line]), true, line);
+    const out = formatResumeDownload(doc([{ title: TITLE, company: "Lake County Jail", startDate: "2015", endDate: "2017", bullets: [line, "Ran a weekly meeting of 30 people."] }, { title: "Cashier", company: "Corner Market", startDate: "2018", endDate: "2020", bullets: ["Ran a register."] }]));
+    assert.ok(!out.includes(TITLE), line);
+    assert.ok(!out.includes(line), line);
+    assert.ok(out.includes("Cashier"), line);
+  }
+  // spelled-out time is time: custody when the clause ends there, a posting with work after it
+  assert.equal(hasInsideContext(["I was serving three years."]), true);
+  assert.equal(hasInsideContext(["I was serving three years with the county outreach team."]), false);
+});
+

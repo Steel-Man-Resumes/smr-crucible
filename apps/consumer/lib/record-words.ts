@@ -151,7 +151,7 @@ export function isJusticeProfessionTitle(title?: string): boolean {
 const CLAUSE_END = String.raw`(?=\s*(?:[,.;:)]|$)|\s+(?:for|when|before|after|and|until|where)\b)`;
 const CUSTODY_PLACE = String.raw`(?:custody|(?:[\w.'-]+\s+){0,4}(?:prison|jail|penitentiary|detention|correctional|custody)(?:\s+(?:cent(?:er|re)|facility|institution|complex|camp))?)(?![\w'’-])${CLAUSE_END}`;
 const AFTER_DURATION = String.raw`(?:(?=\s*(?:[,.;:)]|$))|\s+(?:in|at|inside)\s+${CUSTODY_PLACE}|\s+inside(?=\s*(?:[,.;:)]|$))|\s+(?:behind\s+bars|locked\s+up)\b|\s+(?:of|on)\s+(?:a|an|my|the)\s+(?:[\w-]+\s+){0,3}(?:sentence|bid|prison\s+term|jail\s+term)\b|\s+for\s+(?:(?:a|an|my)\s+)?(?:[\w-]+\s+){0,3}(?:charges?|convictions?|offenses?|felony|felonies|misdemeanors?|violations?)\b)`;
-const SERVING_TIME = String.raw`serving\s+(?:time(?![\w-])|(?:out\s+)?(?:a|an|my|the)\s+(?:[\w-]+\s+){0,3}(?:sentence|bid(?!\s+(?:package|process|request|proposal|opening))|prison\s+term|jail\s+term)\b|\d+\s+(?:years?|months?|days?)\b${AFTER_DURATION}|(?:a\s+)?life\b(?!\s*(?:long|time)))`;
+const SERVING_TIME = String.raw`serving\s+(?:time(?![\w-])|(?:out\s+)?(?:a|an|my|the)\s+(?:[\w-]+\s+){0,3}(?:sentence|bid(?!\s+(?:package|process|request|proposal|opening))|prison\s+term|jail\s+term)\b|(?:\d+(?:\.\d+)?|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|fifteen|eighteen|twenty|thirty)\s+(?:years?|months?|weeks?|days?)\b${AFTER_DURATION}|(?:a\s+)?life\b(?!\s*(?:long|time)))`;
 const HELD_IN = String.raw`held\s+(?:in|at)\s+(?:custody\b|(?:[\w.'-]+\s+){0,4}(?:prison|jail|penitentiary|detention|correctional|custody)\b)`;
 const INSIDE_CONTEXT_RE = new RegExp(
   [
@@ -170,43 +170,64 @@ const INSIDE_CONTEXT_RE = new RegExp(
 );
 
 // "Serving 3 years for burglary": what follows "for" is an offense, an
-// employer, or something this file cannot tell. Three answers, not two:
-//   posting  - opens like an employer or the people served ("for the county",
-//              "for Lake County Court Services", "for youth on probation",
-//              "for drug court"). Nothing happens.
-//   offense  - a named offense ("for burglary", "for DUI", "for armed
-//              robbery"). The person was held: the title goes.
+// employer, or something this file cannot tell. The phrase is read the way
+// English builds it: it runs to the first preposition or joining word, and
+// its LAST word is the thing itself. "contempt of court" is contempt; "DUI
+// prevention outreach" is outreach; "drug court" is a court; "armed robbery"
+// is robbery. A word that merely sits nearby decides nothing.
+//   offense  - the thing is a named offense or a charge. The person was held:
+//              the title goes.
+//   posting  - the thing is an employer, a kind of work or the people served,
+//              or a proper name. Nothing happens.
 //   unknown  - anything else ("for hospice", "for XYZ"). Not proof of custody,
 //              so the job and its title stay; the one line is held back like
 //              any other record line, because it may name an offense.
-const SERVED_FOR_RE = /\b(?:I\s+(?:was|am|had\s+been|have\s+been)\s+(?:still\s+|then\s+)?|while\s+(?:I\s+was\s+)?)serving\s+\d+\s+(?:years?|months?|days?)\s+for\s+([A-Za-z][\w'’&-]*(?:\s+[A-Za-z][\w'’&-]*){0,3})/gi;
-const SERVED_FOR_WORK = new Set(
-  ("the a an our my this that these those their his her its your all both each every some several various multiple many " +
-    "one two three four five six seven eight nine ten " +
-    "local county city state federal district municipal tribal regional national public private nonprofit non-profit community " +
-    "court courts probation parole juvenile adult pretrial reentry corrections clients youth veterans people families residents " +
-    "students patients customers members participants staff officers agencies departments").split(" ")
+const SERVED_NUM = String.raw`(?:\d+(?:\.\d+)?|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|fifteen|eighteen|twenty|thirty|several|a\s+few|a|an)`;
+const SERVED_UNIT = String.raw`(?:years?|months?|weeks?|days?)(?:\s+and\s+a\s+half)?`;
+const SERVED_WORD = String.raw`(?:(?:[A-Z]\.){2,}|[A-Za-z][\w'’&-]*)`; // a word, or initials like U.S.
+const SERVED_FOR_RE = new RegExp(
+  String.raw`\b(?:serving|served|serve)\s+${SERVED_NUM}(?:\s+and\s+a\s+half)?\s+${SERVED_UNIT}\s+for\s+(${SERVED_WORD}(?:\s+${SERVED_WORD}){0,5})`,
+  "gi"
 );
-const SERVED_FOR_WORK_NOUN = new Set(
-  "court courts program programs team teams unit units office offices services department departments agency agencies division task force clinic council board enforcement administration bureau authority commission center".split(" ")
+// Where the phrase ends.
+const SERVED_FOR_STOP = new Set(
+  "of with in at on to by from under against over during through into but when while before after until as then that which who because so where i he she we they it".split(" ")
+);
+// Employers, kinds of work and the people served.
+const SERVED_FOR_WORK = new Set(
+  ("county city state district region country nation community public " +
+    "court courts probation parole corrections reentry clients youth veterans people families residents " +
+    "students patients customers members participants staff officers " +
+    "program programs team teams unit units office offices services service department departments agency agencies division " +
+    "force clinic council board committee enforcement administration bureau authority commission center " +
+    "outreach prevention education initiative project coalition " +
+    "company firm organization nonprofit non-profit hospital school church ministry shelter union army navy military " +
+    "defender defenders victims survivors children seniors tenants workers employees").split(" ")
 );
 const SERVED_FOR_OFFENSE = new Set(
   ("burglary robbery theft larceny stealing shoplifting assault battery possession distribution trafficking dealing selling " +
     "fraud forgery embezzlement extortion bribery racketeering perjury conspiracy manslaughter murder homicide arson kidnapping " +
-    "stalking vandalism trespass trespassing escape contempt dui dwi owi oui dwai drug drugs narcotics meth cocaine heroin marijuana " +
-    "weapon weapons firearm firearms gun guns checks").split(" ")
+    "stalking vandalism trespass trespassing escape contempt failure driving dui dwi owi oui dwai drugs narcotics meth cocaine heroin marijuana " +
+    "weapon weapons firearm firearms gun guns checks " +
+    "charge charges conviction convictions offense offenses felony felonies misdemeanor misdemeanors violation violations").split(" ")
 );
 type ServedFor = "offense" | "unknown" | null;
 function servedFor(line: string): ServedFor {
   let verdict: ServedFor = null;
   for (const m of line.matchAll(SERVED_FOR_RE)) {
     const words = m[1].split(/\s+/);
-    const first = words[0];
-    const lower = words.map((w) => w.toLowerCase());
-    const properName = /^[A-Z][a-z]/.test(first) && !SERVED_FOR_OFFENSE.has(lower[0]);
-    if (lower.some((w) => SERVED_FOR_WORK_NOUN.has(w))) continue; // "for drug court", "for the DUI task force"
-    if (lower.some((w) => SERVED_FOR_OFFENSE.has(w))) return "offense"; // "for a DUI", "for armed robbery"
-    if (properName || SERVED_FOR_WORK.has(lower[0])) continue; // a posting
+    if (SERVED_FOR_STOP.has(words[0].toLowerCase())) continue; // not a thing at all ("for as long as ...")
+    const end = words.findIndex((w, i) => i > 0 && SERVED_FOR_STOP.has(w.toLowerCase()));
+    // "robbery and assault", "drug and alcohol services": each side of "and" is its own thing.
+    const things = (end === -1 ? words : words.slice(0, end))
+      .join(" ")
+      .split(/\s+(?:and|or)\s+|\s+(?:and|or)$/i)
+      .map((t) => t.trim())
+      .filter(Boolean);
+    const heads = things.map((t) => t.split(" ").pop() as string);
+    if (heads.some((h) => SERVED_FOR_OFFENSE.has(h.toLowerCase()))) return "offense";
+    const last = heads[heads.length - 1];
+    if (SERVED_FOR_WORK.has(last.toLowerCase()) || /^[A-Z][a-z]/.test(last)) continue; // a posting
     verdict = "unknown";
   }
   return verdict;
