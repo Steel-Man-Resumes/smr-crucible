@@ -10,6 +10,7 @@
 - After a fourth review round: "our unit" and "my case manager" no longer count as signs the person was held (a probation officer's unit handles referrals too); a direct "I was an inmate there" does. More prefixes ("overincarcerated") and the English plural "paroles" are caught.
 - After a fifth review round: "serving" and "held" count as signs the person was held only with custody after them ("serving a sentence", "held in the county jail"). A staff line such as "I was serving as shift supervisor" or "I was held accountable for each referral" no longer takes the job off the download.
 - After a sixth review round: a length of time after "serving" counts only when the clause ends there or a place of custody, a sentence or a charge follows ("serving 18 months in the county jail"). "Serving 18 months with the county outreach team" is a posting and the job stays.
+- After a seventh review round: time served "for" something counts as custody unless what follows opens like an employer or the people served ("for the county", "for Lake County Court Services"), so a named offense is caught without a list of offenses. "Inside" after a length of time counts only when it ends the clause or a place of custody follows; "inside the courthouse as an interpreter" is a posting.
 - Not in this change: telling the person what the quiet filters held back and letting their record choice turn them off. Lines that use a record word in a justice-field job ("supervised 120 inmates") are still removed quietly.
 - No schema migration or production change in this local build.
 

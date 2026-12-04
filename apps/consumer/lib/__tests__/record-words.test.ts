@@ -369,3 +369,41 @@ test("review 6: a length of service is a posting unless custody follows it", () 
     assert.ok(out.includes("Cashier"), line);
   }
 });
+
+// ---- Independent review, round 7 ----
+
+test("review 7: time served for a named offense is custody; 'inside' a workplace is a posting", () => {
+  const staff = [
+    "I was serving 18 months inside the courthouse as an interpreter.",
+    "I was serving 2 years inside the intake unit.",
+    "I was serving 3 years for the county.",
+    "I was serving 3 years for Lake County Court Services.",
+    "I was serving 3 years for county probation.",
+    "Mentored interns while serving 2 years for youth on probation.",
+    "I was serving 2 years at the county jail front desk.",
+  ];
+  for (const line of staff) {
+    assert.equal(hasInsideContext([line]), false, line);
+    const out = formatResumeDownload(doc([{ title: "Probation Officer", company: "Lake County Court Services", startDate: "2015", endDate: "2021", bullets: [line, "Closed 40 files a quarter."] }]));
+    assert.ok(out.includes("Probation Officer"), line);
+    assert.ok(out.includes("Closed 40 files a quarter."), line);
+  }
+  const TITLE = "Jail Housing Unit Peer Liaison";
+  const held = [
+    "I was serving 3 years for burglary.",
+    "I was serving 3 years for armed robbery.",
+    "I was serving 18 months for writing bad checks.",
+    "Elected while serving 5 years for possession.",
+    "I was serving 18 months inside.",
+    "I was serving 18 months inside the county jail.",
+    "I was serving 3 years for a probation violation.",
+  ];
+  for (const line of held) {
+    assert.equal(hasInsideContext([line]), true, line);
+    const out = formatResumeDownload(doc([{ title: TITLE, company: "Lake County Jail", startDate: "2015", endDate: "2017", bullets: [line, "Ran a weekly meeting of 30 people."] }, { title: "Cashier", company: "Corner Market", startDate: "2018", endDate: "2020", bullets: ["Ran a register."] }]));
+    assert.ok(!out.includes(TITLE), line);
+    assert.ok(out.includes("Cashier"), line);
+    assert.ok(!out.includes(line), line);
+  }
+});
+

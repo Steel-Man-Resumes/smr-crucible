@@ -150,7 +150,7 @@ export function isJusticeProfessionTitle(title?: string): boolean {
 // county outreach team" and "2 years in the jail's intake unit" are postings.
 const CLAUSE_END = String.raw`(?=\s*(?:[,.;:)]|$)|\s+(?:for|when|before|after|and|until|where)\b)`;
 const CUSTODY_PLACE = String.raw`(?:custody|(?:[\w.'-]+\s+){0,4}(?:prison|jail|penitentiary|detention|correctional|custody)(?:\s+(?:cent(?:er|re)|facility|institution|complex|camp))?)(?![\w'’-])${CLAUSE_END}`;
-const AFTER_DURATION = String.raw`(?:(?=\s*(?:[,.;:)]|$))|\s+(?:in|at)\s+${CUSTODY_PLACE}|\s+(?:inside|behind\s+bars|locked\s+up)\b|\s+(?:of|on)\s+(?:a|an|my|the)\s+(?:[\w-]+\s+){0,3}(?:sentence|bid|prison\s+term|jail\s+term)\b|\s+for\s+(?:(?:a|an|my)\s+)?(?:[\w-]+\s+){0,3}(?:charges?|convictions?|offenses?|felony|felonies|misdemeanors?|violations?)\b)`;
+const AFTER_DURATION = String.raw`(?:(?=\s*(?:[,.;:)]|$))|\s+(?:in|at|inside)\s+${CUSTODY_PLACE}|\s+inside(?=\s*(?:[,.;:)]|$))|\s+(?:behind\s+bars|locked\s+up)\b|\s+(?:of|on)\s+(?:a|an|my|the)\s+(?:[\w-]+\s+){0,3}(?:sentence|bid|prison\s+term|jail\s+term)\b|\s+for\s+(?:(?:a|an|my)\s+)?(?:[\w-]+\s+){0,3}(?:charges?|convictions?|offenses?|felony|felonies|misdemeanors?|violations?)\b)`;
 const SERVING_TIME = String.raw`serving\s+(?:time(?![\w-])|(?:out\s+)?(?:a|an|my|the)\s+(?:[\w-]+\s+){0,3}(?:sentence|bid(?!\s+(?:package|process|request|proposal|opening))|prison\s+term|jail\s+term)\b|\d+\s+(?:years?|months?|days?)\b${AFTER_DURATION}|(?:a\s+)?life\b(?!\s*(?:long|time)))`;
 const HELD_IN = String.raw`held\s+(?:in|at)\s+(?:custody\b|(?:[\w.'-]+\s+){0,4}(?:prison|jail|penitentiary|detention|correctional|custody)\b)`;
 const INSIDE_CONTEXT_RE = new RegExp(
@@ -169,9 +169,32 @@ const INSIDE_CONTEXT_RE = new RegExp(
   "i"
 );
 
+// "Serving 3 years for burglary": the word after "for" names an offense, and
+// no list of offenses is ever complete. So the test runs the other way: time
+// served "for" something is custody unless what follows opens the way an
+// employer or the people served does ("for the county", "for Lake County
+// Court Services", "for youth on probation"). A proper name (capital letter)
+// is read as an employer. An unknown lowercase word is read as an offense.
+const SERVED_FOR_RE = /\b(?:I\s+(?:was|am|had\s+been|have\s+been)\s+(?:still\s+|then\s+)?|while\s+(?:I\s+was\s+)?)serving\s+\d+\s+(?:years?|months?|days?)\s+for\s+([A-Za-z][\w'’-]*)/gi;
+const SERVED_FOR_WORK = new Set(
+  ("the a an our my this that these those their his her its your all both each every some several various multiple many " +
+    "one two three four five six seven eight nine ten " +
+    "local county city state federal district municipal tribal regional national public private nonprofit non-profit community " +
+    "court courts probation parole juvenile adult pretrial reentry corrections clients youth veterans people families residents " +
+    "students patients customers members participants staff officers agencies departments").split(" ")
+);
+function servedForAnOffense(line: string): boolean {
+  for (const m of line.matchAll(SERVED_FOR_RE)) {
+    const word = m[1];
+    if (/^[A-Z]/.test(word)) continue; // a proper name: an employer
+    if (!SERVED_FOR_WORK.has(word.toLowerCase())) return true;
+  }
+  return false;
+}
+
 /** True when the lines of one entry show the person was held there. */
 export function hasInsideContext(lines?: ReadonlyArray<string | undefined | null>): boolean {
-  return !!lines && lines.some((l) => typeof l === "string" && INSIDE_CONTEXT_RE.test(l));
+  return !!lines && lines.some((l) => typeof l === "string" && (INSIDE_CONTEXT_RE.test(l) || servedForAnOffense(l)));
 }
 
 /**
