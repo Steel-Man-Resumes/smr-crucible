@@ -57,6 +57,8 @@ export interface RevisionStore {
   serverSource?(userId: string, keepInsideLines: boolean, recordChoice?: RecordChoice): Promise<WriterSource | null>;
   /** Every saved version of one of the person's resumes (Phase 6 S1 round 3: its lineage). The real store always has it. */
   listRevisions?(userId: string, artifactId: string): Promise<ArtifactRevision[]>;
+  /** False when the version table itself cannot be read (the readers answer "none" for that, which is not the same thing). */
+  historyReadable?(userId: string): Promise<boolean>;
   /**
    * Fix lane check: what the person already gave (lib/person-evidence.ts), read fresh from their rows on
    * every call: confirmed Master Draft details, unconfirmed ones (pointers only), and their other resumes'
@@ -327,6 +329,10 @@ export async function coreStore(selection: { laneId?: string | null } = {}): Pro
     updateArtifactContent: async (userId, id, content, expectedContent) => (await core.updateArtifact(id, userId, content, undefined, expectedContent)).status,
     insertRevision: (userId, rec) => core.insertRevision(userId, rec),
     getLatestRevision: (userId, id) => core.getLatestRevision(userId, id),
+    historyReadable: async (userId) => {
+      const row = await core.getOneAsUser<{ ok: boolean }>(userId, "SELECT to_regclass('artifact_revision') IS NOT NULL AS ok", []);
+      return row?.ok === true;
+    },
     listRevisions: async (userId, artifactId) => {
       // The read is account-wide and capped. At the cap the list may be cut
       // short, and a short list must never be read as "there is no older

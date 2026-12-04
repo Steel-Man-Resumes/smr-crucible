@@ -42,7 +42,7 @@
  * database.
  */
 
-import { keepSourceRecordLines, recordChoiceFrom, type RecordChoice } from "./record-choice";
+import { keepSourceRecordLines, recordChoiceFrom, recordChoiceWords, type RecordChoice } from "./record-choice";
 import { withholdRecordLines } from "./record-lines";
 import { NO_PERSON_EVIDENCE } from "./person-evidence-shape";
 import { buildTrustedSource } from "./grounding-verify";
@@ -217,7 +217,21 @@ function boundSource(rev: ArtifactRevision, runId: string, choice: RecordChoice)
   // with the choice in force now: holding back record lines under this choice
   // must take nothing more out of them. Words built under a looser choice and
   // labelled with a stricter one fail here.
-  if (withholdRecordLines(found.ownResumeText, keepSourceRecordLines(choice)).kept.trim() !== found.ownResumeText.trim()) return null;
+  const resume = found.ownResumeText.trim();
+  if (withholdRecordLines(found.ownResumeText, keepSourceRecordLines(choice)).kept.trim() !== resume) return null;
+  // Second round on the same point: "state" and "facility" both keep the whole
+  // resume, and only "state" adds the stand-in employer ("State of Illinois")
+  // to the person's words. So the words must open the way a fresh source under
+  // this choice opens (lib/finish-gate.ts ownWordsFor): the resume, then this
+  // choice's stand-in block or none. A state-built source under a facility
+  // check, or the reverse, fails here.
+  if (resume) {
+    const words = found.ownWords.trim();
+    const opens = (head: string) => words === head || words.startsWith(`${head}\n\n`);
+    const standIn = recordChoiceWords(found.ownResumeText, "state").trim();
+    if (!opens(resume)) return null;
+    if (standIn && opens(`${resume}\n\n${standIn}`) !== (choice === "state")) return null;
+  }
   return found;
 }
 
@@ -231,9 +245,16 @@ async function sourceFromRun(userId: string, runId: string, store: RevisionStore
   const forge = pickForgeArtifact(await store.listResumeArtifacts(userId));
   if (!forge) return { source: null, failed: false };
   const latest = await store.getLatestRevision(userId, forge.id);
-  const fromLatest = latest ? boundSource(latest, runId, choice) : null;
-  // The newest version carries the resume: done, no history read.
-  if (hasResume(fromLatest) || !latest || !store.listRevisions) return { source: fromLatest, failed: false };
+  if (!latest) {
+    // "No version" and "the version table could not be read" look the same
+    // from here (the core reader answers null for both). Ask which it is.
+    if (store.historyReadable && !(await store.historyReadable(userId).catch(() => false))) return { source: null, failed: true };
+    return { source: null, failed: false };
+  }
+  const fromLatest = boundSource(latest, runId, choice);
+  // Under "off" every qualifying version carries the same held-back resume, so
+  // the newest one with a resume is the answer and the history is not read.
+  if ((choice === "off" && hasResume(fromLatest)) || !store.listRevisions) return { source: fromLatest, failed: false };
   let all: ArtifactRevision[];
   try {
     all = await store.listRevisions(userId, forge.id);
@@ -241,14 +262,16 @@ async function sourceFromRun(userId: string, runId: string, store: RevisionStore
     return { source: null, failed: true };
   }
   // A version that carries the resume is wanted before one that carries only a
-  // goal or a note, however new that one is.
-  let other: WriterSource | null = fromLatest;
+  // goal or a note, however new that one is. Under a choice that keeps record
+  // lines, a version built while they were held back also qualifies and is
+  // shorter: the fullest resume wins, the newest among equals.
+  let best: WriterSource | null = fromLatest;
   for (const rev of [...all].sort((a, b) => b.revision_number - a.revision_number)) {
     const found = boundSource(rev, runId, choice);
-    if (hasResume(found)) return { source: found, failed: false };
-    other = other ?? found;
+    if (!found) continue;
+    if (!best || (hasResume(found) && found.ownResumeText.trim().length > best.ownResumeText.trim().length)) best = found;
   }
-  return { source: other, failed: false };
+  return { source: best, failed: false };
 }
 
 /** The run a stored artifact's check is bound to (an artifact has no Forge run of its own). */

@@ -190,7 +190,7 @@ test("history that cannot be read: a retryable failure, nothing signed, no nonce
   assert.ok(r2.ok);
 });
 
-test("when the newest version qualifies, the history is not read at all", async () => {
+test("when the newest version qualifies under 'off', the history is not read at all", async () => {
   const { f } = await account();
   let reads = 0;
   const counting: RevisionStore = { ...f.store, listRevisions: async (u, id) => { reads++; return f.store.listRevisions!(u, id); } };
@@ -329,4 +329,59 @@ test("X11: a history read cut short at the cap is inconclusive, never 'nothing t
   const capped: RevisionStore = { ...f.store, listRevisions: async () => { throw new Error("revision history is longer than one read"); } };
   const r = await recheckDocs({ kind: "finish", documents: { resume: PAGE, letter: "" }, runId: "run-1", source: {} }, UID, deps(capped));
   assert.equal(!r.ok && r.status, 503);
+});
+
+// ---- Independent review X13 ----
+
+const ILLINOIS = UPLOAD.replace("EDUCATION", "Kitchen Worker | Stateville Correctional Center, Joliet, IL | 2014 - 2017\nCooked for 900 people a day\n\nEDUCATION");
+
+test("X13: state-built words under a facility label, and facility-built words under a state label, are not recovered (through the real save)", async () => {
+  const { saveFinishRevision } = await import("../revision-save");
+  const fresh = { state: writerSourceFrom({ resumeText: ILLINOIS, recordChoice: "state" }), facility: writerSourceFrom({ resumeText: ILLINOIS, recordChoice: "facility" }) };
+  assert.notEqual(fresh.state.ownWords, fresh.facility.ownWords, "the two choices really build different words");
+  assert.match(fresh.state.ownWords, /State of Illinois/);
+  for (const [built, label] of [["state", "facility"], ["facility", "state"]] as const) {
+    const f = fakeRevisionStore(UID, [{ id: FORGE, artifact_type: "resume", target_context: { source: "forge" }, content: resumeTextToDocument(PAGE) as never }]);
+    const grounding = withRewording(BASE, "given");
+    const receipt = writerReceipt({ resume: PAGE, letter: "" }, grounding, { userId: UID, runId: "run-1", source: fresh[built], nonce: `${++nonce}`.padStart(32, "0"), now: Date.now() });
+    const saved = await saveFinishRevision(UID, { resumeText: PAGE, coverLetterText: "", written: { resume: PAGE, letter: "" }, grounding, runId: "run-1", ...fresh[built], recordChoice: label, keepInsideLines: label === "facility", writerReceipt: receipt }, { source: "forge_finish" }, f.store);
+    assert.ok(saved.ok, JSON.stringify(saved));
+    assert.equal((f.revs.at(-1)!.evidence as { writerVerified: boolean }).writerVerified, true);
+    const wrong = await recheck(f.store, { source: { recordChoice: label, keepInsideLines: label === "facility" } });
+    assert.ok(wrong.ok);
+    assert.deepEqual([(wrong.evidence as { ownWords: string }).ownWords, (wrong.evidence as { ownResumeText: string }).ownResumeText], ["", ""], `${built} words, ${label} check`);
+    // The row's label and its words disagree, so it is not used under the other choice either:
+    // a row is trusted only when label, words and receipt all agree.
+    const other = await recheck(f.store, { source: { recordChoice: built, keepInsideLines: built === "facility" } });
+    assert.ok(other.ok);
+    assert.equal((other.evidence as { ownResumeText: string }).ownResumeText, "");
+    // An honestly labelled row of the same words is the fresh source, all four fields.
+    const honest = await account({ upload: ILLINOIS, recordChoice: built });
+    const right = await recheck(honest.f.store, { source: { recordChoice: built, keepInsideLines: built === "facility" } });
+    assert.ok(right.ok);
+    assert.deepEqual(right.evidence, fresh[built], `${built} words, ${built} label, ${built} check`);
+  }
+});
+
+test("X13: under a choice that keeps record lines, a shorter held-back version does not hide the fuller one", async () => {
+  const { f, save } = await account({ upload: ILLINOIS, recordChoice: "facility" });
+  const full = writerSourceFrom({ resumeText: ILLINOIS, recordChoice: "facility" });
+  await save(writerSourceFrom({ resumeText: ILLINOIS, recordChoice: "off" })); // newer, shorter, saved under the fixture's facility label
+  const r = await recheck(f.store, { source: { recordChoice: "facility", keepInsideLines: true } });
+  assert.ok(r.ok);
+  assert.equal((r.evidence as { ownResumeText: string }).ownResumeText, full.ownResumeText);
+});
+
+test("X13: no version found while the version table cannot be read is a retry, not 'nothing there'", async () => {
+  const empty = fakeRevisionStore(UID, [{ id: FORGE, artifact_type: "resume", target_context: { source: "forge" }, content: resumeTextToDocument(PAGE) as never }]);
+  const recorded: string[] = [];
+  const rec = { record: async (_u: string, _r: string, n: string) => { recorded.push(n); } };
+  for (const readable of [async () => false, async () => { throw new Error("down"); }]) {
+    const r = await recheckDocs({ kind: "finish", documents: { resume: PAGE, letter: "" }, runId: "run-1", source: {} }, UID, { ...deps({ ...empty.store, historyReadable: readable as never }), ...rec } as never);
+    assert.equal(!r.ok && r.status, 503);
+  }
+  assert.deepEqual(recorded, []);
+  // The table reads fine and there is simply no version yet: the strict check, as before.
+  const ok = await recheckDocs({ kind: "finish", documents: { resume: PAGE, letter: "" }, runId: "run-1", source: {} }, UID, deps({ ...empty.store, historyReadable: async () => true }));
+  assert.ok(ok.ok);
 });
