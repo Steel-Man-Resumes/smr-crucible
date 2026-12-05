@@ -141,10 +141,18 @@ test("shielded periods: the visible filter no longer leaves a fragment at an abb
   assert.equal(withheld.length, 1);
 });
 
-test("the visible filter now holds back a penitentiary entry", () => {
-  const { kept, withheld } = withholdRecordLines("Groundskeeper | Federal Penitentiary Camp | 2014 - 2016\n- Mowed 40 acres.", false);
-  assert.equal(kept, "");
-  assert.equal(withheld.length, 1);
+// Review X23: the visible filter keeps the word list every saved receipt was issued under.
+// A page that list already cleaned must come back untouched, or the signed-in recheck
+// reads a shortened saved page as a full one. New words wait for a recheck that knows
+// a receipt's age.
+test("review X23: the visible filter cuts nothing more from a page it already cleaned", () => {
+  for (const saved of ["Worked weekends.\nI was imprisoned.", "Groundskeeper | Federal Penitentiary Camp | 2014 - 2016\n- Mowed 40 acres.", "Partnered with St.."]) {
+    const { kept, withheld } = withholdRecordLines(saved, false);
+    assert.equal(kept, saved, saved);
+    assert.equal(withheld.length, 0, saved);
+  }
+  const fresh = withholdRecordLines("Worked weekends.\nI was on parole.\nI was imprisoned.", false);
+  assert.equal(fresh.kept, "Worked weekends.\nI was imprisoned.");
 });
 
 // ---- Independent review, round 1 (four findings) ----
@@ -162,7 +170,6 @@ test("review 1: a prefixed record word is still a record word, on every quiet pa
   const r: any = profileToResume({ full_name: "Dana Example", work_history: [{ title: "Warehouse Clerk", company: "Midstate Distribution", start_date: "2019", end_date: "2023", bullets: [bullet, "Packed 40 orders per shift."] }] });
   assert.deepEqual(r.experience[0].bullets, ["Packed 40 orders per shift."]);
   assert.ok(!/reincarcerated/i.test(formatResumeDownload(doc([job]))));
-  assert.equal(withholdRecordLines("Warehouse Clerk | Midstate Distribution | 2019 - 2023\n- I was reincarcerated in 2021.\n- Packed 40 orders per shift.", false).kept.includes("reincarcerated"), false);
 });
 
 test("review 1: a title that tells the person was held is never read as a profession", () => {
@@ -216,7 +223,6 @@ test("review 2: any inflection of an unambiguous record stem is caught, on intak
     assert.ok(out.includes("Packed 40 orders per shift."));
     const r: any = profileToResume({ full_name: "Dana Example", work_history: [{ title: "Warehouse Clerk", company: "Midstate Distribution", start_date: "2019", end_date: "2023", bullets: [bullet, "Packed 40 orders per shift."] }] });
     assert.deepEqual(r.experience[0].bullets, ["Packed 40 orders per shift."]);
-    assert.ok(!/reparoled|imprisonments/i.test(withholdRecordLines(`Warehouse Clerk | Midstate Distribution | 2019 - 2023\n- ${bullet}\n- Packed 40 orders per shift.`, false).kept));
   }
 });
 
@@ -553,6 +559,27 @@ test("review 11: a capitalized charge is not an employer; a team that investigat
     assert.equal(hasInsideContext([line]), false, line);
     const out = formatResumeDownload(doc([{ title: "Probation Officer", company: "Lake County Court Services", startDate: "2015", endDate: "2021", bullets: [line, "Ran weekly meetings."] }, { title: "Cashier", company: "Corner Market", startDate: "2018", endDate: "2020", bullets: ["Ran a register."] }]));
     assert.ok(out.includes("Probation Officer") && out.includes("Ran weekly meetings.") && out.includes("Cashier"), line);
+  }
+});
+
+// ---- Independent review, X23 ----
+
+test("review X23: a plural jailhouse is still a record word; a trustee of a fund is an office, a jail trustee is custody", () => {
+  const one = (title: string, line: string) => formatResumeDownload(doc([{ title, company: "Corner Diner", startDate: "2015", endDate: "2017", bullets: [line, "Ran weekly meetings."] }, { title: "Cashier", company: "Corner Market", startDate: "2018", endDate: "2020", bullets: ["Ran a register."] }]));
+  for (const line of ["I did time in two county jailhouses.", "I did time in a county jailhouse.", "I cooked in three jails."]) {
+    const out = one("Kitchen Assistant", line);
+    assert.ok(!out.includes(line), line);
+    assert.ok(out.includes("Ran weekly meetings.") && out.includes("Cashier"), line);
+  }
+  for (const line of ["I served as a trustee for our employee pension fund.", "Served as trustee of the union health plan.", "I was a trustee on the library board."]) {
+    assert.equal(hasInsideContext([line]), false, line);
+    const out = one("Probation Officer", line);
+    assert.ok(out.includes("Probation Officer") && out.includes("Ran weekly meetings.") && out.includes("Cashier"), line);
+  }
+  for (const line of ["I worked as a trustee in the kitchen.", "I served as a trusty on the grounds crew."]) {
+    const out = one("Probation Officer", line);
+    assert.ok(!out.includes("Probation Officer"), line);
+    assert.ok(out.includes("Cashier"), line);
   }
 });
 
