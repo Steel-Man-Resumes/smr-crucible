@@ -100,7 +100,7 @@ export function isRecordSensitive(text?: string): boolean {
 const STAFF_ROLE_RE =
   /\b(?:officer|agent|case\s*manager|case\s*worker|manager|director|coordinator|specialist|counselor|counsellor|attorney|lawyer|paralegal|chaplain|advocate|organizer|administrator|analyst|navigator|social\s+worker|nurse|warden|sergeant|lieutenant|captain|deputy|superintendent|investigator|liaison)\b/i;
 // Words that mark the person as the one held, whatever role word follows.
-const HELD_PERSON_RE = /\b(?:inmates?|\w*incarcerated|(?:re-?)?(?:imprisoned|jailed|convicted)|paroled|detained|detainees?|prisoners?|convicts?|felons?|trusty|trustee(?!\s+(?:for|of|on|to)\s+(?:(?:a|an|the|our|my|their|its)\s+)?(?:[\w&'’-]+\s+){0,4}(?:fund|funds|board|trust|estate|estates|plan|foundation|endowment|pension|union|church|library|village|township|school|college|university|association|bankruptcy)\b)|parolees?|probationers?|offender|resident\s+worker|work\s+release)\b/i;
+const HELD_PERSON_RE = /\b(?:inmates?|\w*incarcerated|(?:re-?)?(?:imprisoned|jailed|convicted)|paroled|detained|detainees?|prisoners?|convicts?|felons?|trust(?:ee|y)|parolees?|probationers?|offender|resident\s+worker|work\s+release)\b/i;
 // A title that tells a story is not a bare job title: "Kitchen Manager (while
 // jailed)", "Peer Coordinator while serving my prison term". Any of these and
 // the profession reading is off. Parentheses and Spanish record words too.
@@ -156,7 +156,7 @@ const HELD_IN = String.raw`held\s+(?:in|at)\s+(?:custody\b|(?:[\w.'-]+\s+){0,4}(
 const INSIDE_CONTEXT_RE = new RegExp(
   [
     String.raw`\b(?:fellow|other)\s+(?:inmates?|prisoners?|detainees?|offenders?)\b`,
-    String.raw`\bas\s+an?\s+(?:inmate|prisoner|detainee|trusty|trustee(?!\s+(?:for|of|on|to)\s+(?:(?:a|an|the|our|my|their|its)\s+)?(?:[\w&'’-]+\s+){0,4}(?:fund|funds|board|trust|estate|estates|plan|foundation|endowment|pension|union|church|library|village|township|school|college|university|association|bankruptcy)\b)|resident\s+worker)\b`,
+    String.raw`\bas\s+an?\s+(?:inmate|prisoner|detainee|trust(?:ee|y)|resident\s+worker)\b`,
     // a direct statement: "I was an inmate there", "I was incarcerated", "I am on parole"
     String.raw`\bI\s+(?:was|am|had\s+been|have\s+been)\s+(?:an?\s+|still\s+|then\s+)?(?:inmate|prisoner|detainee|\w*incarcerated|imprisoned|jailed|detained\b|${HELD_IN}|locked\s+up|in\s+(?:custody|prison|jail)|${SERVING_TIME}|on\s+(?:parole|probation|work\s+release))`,
     String.raw`\bwhile\s+(?:i\s+was\s+)?(?:\w*incarcerated\b|imprisoned\b|jailed\b|locked\s+up\b|inside(?=\s*(?:[,.;:)]|$))|${SERVING_TIME}|${HELD_IN}|detained\b|in\s+custody\b)`,
