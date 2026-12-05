@@ -564,22 +564,19 @@ test("review 11: a capitalized charge is not an employer; a team that investigat
 
 // ---- Independent review, X23 ----
 
-test("review X23: a plural jailhouse is still a record word; a trustee of a fund is an office, a jail trustee is custody", () => {
-  const one = (title: string, line: string) => formatResumeDownload(doc([{ title, company: "Corner Diner", startDate: "2015", endDate: "2017", bullets: [line, "Ran weekly meetings."] }, { title: "Cashier", company: "Corner Market", startDate: "2018", endDate: "2020", bullets: ["Ran a register."] }]));
+test("review X23 and X24: a plural jailhouse is still a record word; a trustee line always reads as custody", () => {
+  const one = (title: string, company: string, line: string) => formatResumeDownload(doc([{ title, company, startDate: "2015", endDate: "2017", bullets: [line, "Ran weekly meetings."] }, { title: "Cashier", company: "Corner Market", startDate: "2018", endDate: "2020", bullets: ["Ran a register."] }]));
   for (const line of ["I did time in two county jailhouses.", "I did time in a county jailhouse.", "I cooked in three jails."]) {
-    const out = one("Kitchen Assistant", line);
+    const out = one("Kitchen Assistant", "Corner Diner", line);
     assert.ok(!out.includes(line), line);
     assert.ok(out.includes("Ran weekly meetings.") && out.includes("Cashier"), line);
   }
-  for (const line of ["I served as a trustee for our employee pension fund.", "Served as trustee of the union health plan.", "I was a trustee on the library board."]) {
-    assert.equal(hasInsideContext([line]), false, line);
-    const out = one("Probation Officer", line);
-    assert.ok(out.includes("Probation Officer") && out.includes("Ran weekly meetings.") && out.includes("Cashier"), line);
-  }
-  for (const line of ["I worked as a trustee in the kitchen.", "I served as a trusty on the grounds crew."]) {
-    const out = one("Probation Officer", line);
-    assert.ok(!out.includes("Probation Officer"), line);
+  // X24: no exception for "a trustee for the ...". A prison has a library, a church and a school.
+  // The cost (a fund trustee's line takes a justice-field title) is the same as before this work; stage 2.
+  const TITLE = "Jail Housing Unit Peer Liaison";
+  for (const line of ["I worked as a trustee for the library while doing time.", "I worked as a trustee for the library.", "I worked as a trustee in the kitchen.", "I served as a trusty on the grounds crew."]) {
+    const out = one(TITLE, "Lake County Jail", line);
+    assert.ok(!out.includes(TITLE) && !out.includes(line), line);
     assert.ok(out.includes("Cashier"), line);
   }
 });
-
