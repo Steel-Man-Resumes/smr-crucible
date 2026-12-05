@@ -11,6 +11,8 @@
  * Dual-read (upgradeToV3 / isV3) keeps both versions loadable everywhere.
  */
 
+import { isRecordSensitive, isRecordSensitiveTitleIn } from "@/lib/record-words";
+
 export const RESUME_FORMAT_VERSION = 3 as const;
 
 /** The v2 envelope -- kept verbatim so already-stored docs stay valid. */
@@ -217,18 +219,11 @@ export function upgradeToV3(doc: AnyResumeDocument): ResumeDocumentV3 {
 
 // --- Justice-sensitivity gate (employer-facing projection) ---
 //
-// Mirror of the client copy in resumeParsers.ts and the server copy in
-// lib/grounding-verify.ts (both flagged "consolidate later"). resumeModel is the
-// lowest-level shared module and cannot import the server verifier without
-// pulling server-only deps into client bundles, so the pattern is re-stated here
-// with the same terms. Used ONLY by the employer-facing projection below.
-const JUSTICE_RE =
-  /incarcerat|prison|jail|parole|probat|convict|correct(?:ion|ional)|reentry|re-entry|justice[- ]involved|felon|waupun|penitentiary|reformatory|house of correction|detention|dept\.? of correction|department of correction/i;
-const REENTRY_RELEASE_RE =
-  /\b(?:since|upon|after|following|before|awaiting)\s+(?:my|his|her|their|the)?\s*release\b|\breleased\s+(?:in|from|on|during)\b/i;
-
+// The record-word test lives in lib/record-words.ts (pure, client-safe), shared
+// with resumeParsers.ts, lib/forge-to-resume.ts and lib/grounding-verify.ts.
+// Used ONLY by the employer-facing projection below.
 function isJusticeSensitive(s?: string): boolean {
-  return !!s && (JUSTICE_RE.test(s) || REENTRY_RELEASE_RE.test(s));
+  return isRecordSensitive(s);
 }
 
 function redactBlock(block: ContentBlock): ContentBlock {
@@ -267,7 +262,9 @@ export function toEmployerFacingProjection(doc: AnyResumeDocument): ResumeDocume
   const v3 = upgradeToV3(doc);
   const experience: WorkEntry[] = v3.experience.map((e) => ({
     ...e,
-    title: isJusticeSensitive(e.title) ? "" : e.title,
+    // A justice-field profession is a job title, not a record: it stays, so the
+    // job is not dropped below for having no title. Employer and lines are still tested.
+    title: isRecordSensitiveTitleIn(e.title, [e.company, ...e.bullets]) ? "" : e.title,
     company: isJusticeSensitive(e.company) ? "" : e.company,
     bullets: e.bullets.filter((b) => !isJusticeSensitive(b)),
   }));
