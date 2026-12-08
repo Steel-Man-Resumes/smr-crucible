@@ -1,3 +1,10 @@
+## 2026-12-08: A job moved straight to an interview gets an applied date (local, unreleased)
+
+- A saved job moved straight to a later stage ("I got an interview", heard back, or an offer) now gets the day it was moved as its applied date, unless it already has one. Before, it never got a date, so it was left off the printed job search record and the tracker had no way to add one. A date already on a row is never moved.
+- Saved, declined and removed jobs are unchanged. Removing a saved job still leaves it with no date.
+- Rows moved before this change keep no date; nothing already stored was changed. The record still names those on screen so the person can write them in.
+- The record's date line says the date can be the day a job was moved to a later stage.
+
 ## 2026-12-08: Print my job search (local, unreleased)
 
 - The application tracker has a new action, "Print my job search". A person picks the dates (last 7 days, last 30 days, this month, last month, everything, or their own dates) and prints a plain record of the jobs they marked as applied: the date they marked it, employer, job title, location when the tracker has one, and the current stage with the day it last changed. Oldest first.
