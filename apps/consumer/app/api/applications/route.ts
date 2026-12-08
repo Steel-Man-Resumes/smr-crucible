@@ -101,8 +101,9 @@ export async function POST(request: Request) {
       let paramIdx = 2;
 
       // A job moved straight from saved to a later stage gets a date too
-      // (lib/application-applied-date.ts). An existing date is never moved.
-      const appliedAtSet = appliedAtOnStatusChange(body.status, body.applied_at);
+      // (lib/application-applied-date.ts). Moving to a later stage never
+      // moves a date the job already has.
+      const appliedAtSet = appliedAtOnStatusChange(body.status, body.applied_at, previousStatus);
       if (appliedAtSet) sets.push(appliedAtSet);
       if (body.notes !== undefined) {
         sets.push(`notes = $${paramIdx}`);

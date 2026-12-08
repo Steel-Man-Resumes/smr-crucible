@@ -6,7 +6,10 @@
  * interview"), which skips that mark. Before 2026-12-08 such a row never got a
  * date, so it dropped off the printable job search record and the tracker had
  * no way to add one. A job only reaches a later stage by being applied to, so
- * the row now gets the day it was moved, unless it already has a date.
+ * a job moved out of "saved" straight to a later stage now gets the day it
+ * was moved, unless it already has a date. A job already past saved with no
+ * date (moved before this rule) is not dated by a later move: that day could
+ * be weeks after the real application.
  */
 
 /** Stages that come after applying. */
@@ -20,14 +23,15 @@ const afterApplied = (status: unknown): boolean =>
  * leave the column alone.
  * - "applied": stamps now, as it always has (an `applied_at` in the request
  *   body leaves the column alone, also unchanged).
- * - a later stage: stamps now only when the row has no date yet. An existing
- *   date is never moved.
+ * - a later stage, moved to straight from "saved": stamps now only when the
+ *   row has no date yet (COALESCE). Moving between later stages never dates
+ *   a job and never moves a date it has.
  * - saved, declined, rejected: never touched. Removing a saved job stores
  *   "rejected", and those were never applied to.
  */
-export function appliedAtOnStatusChange(status: unknown, bodyAppliedAt: unknown): string | null {
+export function appliedAtOnStatusChange(status: unknown, bodyAppliedAt: unknown, previousStatus: unknown): string | null {
   if (status === "applied") return bodyAppliedAt ? null : "applied_at = NOW()";
-  if (afterApplied(status)) return "applied_at = COALESCE(applied_at, NOW())";
+  if (afterApplied(status) && previousStatus === "saved") return "applied_at = COALESCE(applied_at, NOW())";
   return null;
 }
 
