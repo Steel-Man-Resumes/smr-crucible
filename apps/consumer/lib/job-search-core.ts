@@ -70,6 +70,42 @@ export function withDeadline<T>(p: Promise<T>, ms: number, fallback: T, label: s
 // Bound for cache reads/writes and the decision-log write (all Neon).
 const DB_DEADLINE_MS = 3000;
 
+// ─── JSearch spend guard ─────────────────────────────────────────────────────
+// JSearch is pay as you go (OpenWeb Ninja, about $0.005 a request), so paid calls are
+// counted and capped over a rolling 30 days. The count rides in ai_usage (one row a day,
+// kept 30 days by the purge cron) under a constant key, not an IP; it carries the hash
+// prefix so the raw-IP purge leaves it alone. JSEARCH_MONTHLY_REQUEST_CAP overrides the
+// default; 0 turns JSearch off. A failed count read lets the search run (logged), since
+// each search is already bounded to three JSearch requests per role.
+const JSEARCH_USAGE_KEY = "h1:provider-jsearch";
+const JSEARCH_USAGE_ENDPOINT = "provider:jsearch";
+export const JSEARCH_DEFAULT_30_DAY_CAP = 1000;
+export function jsearchRequestCap(): number {
+  const raw = process.env.JSEARCH_MONTHLY_REQUEST_CAP;
+  const n = raw === undefined || raw === "" ? NaN : Number(raw);
+  return Number.isFinite(n) && n >= 0 ? Math.floor(n) : JSEARCH_DEFAULT_30_DAY_CAP;
+}
+async function jsearchRequestsLast30Days(): Promise<number> {
+  const { getOne } = await import("@crucible/core");
+  const row = await getOne<{ n: string }>(
+    `SELECT COALESCE(SUM(call_count), 0)::text AS n FROM ai_usage
+      WHERE ip_address = $1 AND endpoint = $2 AND usage_date > CURRENT_DATE - 30`,
+    [JSEARCH_USAGE_KEY, JSEARCH_USAGE_ENDPOINT]
+  );
+  return Number(row?.n || 0);
+}
+async function recordJSearchRequests(count: number): Promise<void> {
+  if (count <= 0) return;
+  const { query } = await import("@crucible/core");
+  await query(
+    `INSERT INTO ai_usage (ip_address, endpoint, usage_date, call_count)
+     VALUES ($1, $2, CURRENT_DATE, $3)
+     ON CONFLICT (ip_address, endpoint, usage_date)
+     DO UPDATE SET call_count = ai_usage.call_count + $3, updated_at = now()`,
+    [JSEARCH_USAGE_KEY, JSEARCH_USAGE_ENDPOINT, count]
+  );
+}
+
 // ─── Types ──────────────────────────────────────────────────────────────────
 
 export interface JobSearchParams {
@@ -510,12 +546,17 @@ async function searchListings(params: JobSearchParams): Promise<JobSearchOutcome
   const providerNames: string[] = [];
   const roles = params.searchRoles?.length ? params.searchRoles : [searchRole];
   const multi = roles.length > 1;
+  const jsearchCap = jsearchRequestCap();
+  const jsearchUsed = jsearchCap === 0 ? 0 : await withDeadline(jsearchRequestsLast30Days(), DB_DEADLINE_MS, 0, "JSearch request count");
+  const jsearchAllowed = jsearchCap > 0 && jsearchUsed < jsearchCap;
+  if (!jsearchAllowed) console.warn(`[job-search] JSearch skipped: 30-day request cap reached (${jsearchUsed}/${jsearchCap})`);
   const settled = await Promise.all([
-    ...roles.map(r => fetchJSearchJobs(r, searchLocation, filters.radiusMiles.value ?? tenantGeo.searchRadiusMiles, { filters, maxPages: multi ? 1 : 2 }).then(result => { if(result.jobs.length) providerNames.push("jsearch"); return result; })),
+    ...roles.map(r => !jsearchAllowed ? Promise.resolve({ jobs: [], failed: false, requests: 0 } as Awaited<ReturnType<typeof fetchJSearchJobs>>) : fetchJSearchJobs(r, searchLocation, filters.radiusMiles.value ?? tenantGeo.searchRadiusMiles, { filters, maxPages: multi ? 1 : 2 }).then(result => { if(result.jobs.length) providerNames.push("jsearch"); return result; })),
     ...roles.map(r => fetchAdzunaJobs(r, searchLocation, filters.radiusMiles.value ?? tenantGeo.searchRadiusMiles, PARALLEL_PROVIDER_TIMEOUT_MS, { filters, maxPages: multi ? 1 : 2 }).then(result => { if(result.jobs.length) providerNames.push("adzuna"); return result; })),
     fetchUsaJobs(roleClean, searchLocation, PARALLEL_PROVIDER_TIMEOUT_MS, { filters, maxPages: multi ? 1 : 2 }).then(result => { if(result.jobs.length) providerNames.push("usajobs"); return result; }),
   ]);
   const sources = [...roles.map(() => "JSearch"), ...roles.map(() => "Adzuna"), "USAJOBS"];
+  await withDeadline(recordJSearchRequests(settled.slice(0, roles.length).reduce((n, r) => n + (r.requests || 0), 0)), DB_DEADLINE_MS, undefined, "JSearch request count write");
   // A failed provider used to leave no trace in the logs (11/18 demo: "JSearch did
   // not answer" and nothing to check afterwards). Source and HTTP status only:
   // no key, no query, no location.
