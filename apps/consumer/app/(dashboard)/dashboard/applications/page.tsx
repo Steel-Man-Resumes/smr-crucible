@@ -18,6 +18,8 @@ import { TierGate } from "@/components/TierGate";
 import { useServerText } from "@/components/ServerTextProvider";
 import { ApplyActions } from "@/components/apply/ApplyActions";
 import { StatusBadges } from "@/components/apply/StatusBadges";
+import { JobSearchRecordPanel } from "@/components/apply/JobSearchRecordPanel";
+import { useEffectiveRole } from "@/components/RoleProvider";
 import { CheckAndFinish } from "@/components/lanes/CheckAndFinish";
 import { revisionStatusOf, type TailoredStatus } from "@/lib/tailor-readiness";
 import { toolRemaining, type UsageView } from "@/lib/usage-view";
@@ -147,7 +149,14 @@ function ApplicationsPage() {
   const locale = useLocale();
   const ts = useServerText();
   // Shared-computer rule: only a local run marked as this user's is read.
-  const ownerUid = useSession().data?.user?.id;
+  const sessionUser = useSession().data?.user;
+  const ownerUid = sessionUser?.id;
+  // "Print my job search" is the person's own action. It shows only once the
+  // role is known and nobody is viewing this account as someone else: under
+  // view-as the browser session is the viewer's (their name, not the
+  // person's), and viewing is looking, not taking a copy away.
+  const role = useEffectiveRole();
+  const canPrintRecord = !!role && !role.impersonating && !!ownerUid && role.accountId === ownerUid;
   const [apps, setApps] = useState<Application[]>([]);
   const [loading, setLoading] = useState(true);
   const [updating, setUpdating] = useState<string | null>(null);
@@ -306,6 +315,10 @@ function ApplicationsPage() {
         {interviewReady && <Link href={`/dashboard/interview?applicationId=${encodeURIComponent(interviewReady)}`} className="t-focus mt-2 inline-flex min-h-touch items-center text-t-amber-bright underline">{t("prepInterview")}</Link>}
       </div>}
       <p className="mb-5 text-sm text-t-phos-dim">{t.rich("practiceAnytime", { link: (chunks) => <Link href="/dashboard/interview" className="t-focus text-t-amber-bright underline">{chunks}</Link> })}</p>
+
+      {canPrintRecord && apps.length > 0 && (
+        <JobSearchRecordPanel applications={apps} accountName={sessionUser?.name} />
+      )}
 
       {activeApps.length === 0 && archivedApps.length === 0 && (
         <div id="refinery-tool-application-overview" className="text-center py-16">

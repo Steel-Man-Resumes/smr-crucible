@@ -1,3 +1,11 @@
+## 2026-12-08: Print my job search (local, unreleased)
+
+- The application tracker has a new action, "Print my job search". A person picks the dates (last 7 days, last 30 days, this month, last month, everything, or their own dates) and prints a plain record of the jobs they marked as applied: the date they marked it, employer, job title, location when the tracker has one, and the current stage with the day it last changed. Oldest first.
+- The record is the person's own list and says so in one sentence. It does not say anyone checked it. Notes are never printed, and jobs with no date applied are left out, with the count and the reason shown on screen.
+- The date on the record is the day the person marked the job as applied in the tracker, which can be later than the day they applied. The printed sheet says so under the table, and the column reads "Date marked applied". A job moved to a later stage (heard back, interview, offer) without being marked as applied has no date; the screen names each of those so the person can write it in. Saved jobs and removed ones with no date are only counted.
+- Days are counted in the person's own time zone, both end days included. Printing uses the browser: black on white, US Letter, the table header on every page. English and Spanish.
+- No new data is stored and no route changed: the record is drawn from the tracker rows the page already loads. The action is hidden while an administrator is viewing an account as someone else.
+
 ## 2026-12-02: Record-word filters match whole words (local, unreleased)
 
 - The quiet record filters (resume intake, the download and print projection, the legacy text import and the tailored-resume gate) each carried their own copy of a substring list. A substring matches the ordinary words built on it, so "probate", "probationary period", "corrections to the ledger", a school detention and any line naming one Wisconsin town were removed as if they were a record, with no notice. All four now share one whole-word test in `apps/consumer/lib/record-words.ts`.

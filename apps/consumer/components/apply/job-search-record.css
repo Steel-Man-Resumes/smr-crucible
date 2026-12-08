@@ -1,0 +1,79 @@
+/* The printable job search record (components/apply/JobSearchRecordSheet.tsx).
+   On screen it is a plain white sheet, so a person sees what will print. In
+   print, only the sheet prints: black on white, US Letter, the table header on
+   every page, no row cut in half. Nothing of the app around it prints: every
+   element that is neither the sheet, inside it, nor one of its ancestors is
+   hidden (the same approach as components/org/insights-print.css), so this
+   does not depend on how the shell is built. These rules only apply while a
+   sheet is on the page; with the panel closed, printing the page is unchanged. */
+
+.job-search-record {
+  background: #fff;
+  color: #000;
+  border: 1px solid #9aa097;
+  padding: 1rem;
+  font-size: 0.875rem;
+  line-height: 1.35;
+  text-align: left;
+}
+.job-search-record .jsr-title { margin: 0 0 0.6rem; font-size: 1.25rem; line-height: 1.2; font-weight: 700; color: #000; }
+.job-search-record .jsr-meta { display: grid; grid-template-columns: 1fr; gap: 0.3rem 1.5rem; margin: 0 0 0.9rem; }
+.job-search-record .jsr-meta > div { display: flex; align-items: baseline; gap: 0.4rem; min-width: 0; }
+.job-search-record .jsr-meta dt { flex: none; font-weight: 700; }
+.job-search-record .jsr-meta dt::after { content: ":"; }
+.job-search-record .jsr-meta dd { margin: 0; min-width: 0; flex: 1 1 auto; overflow-wrap: anywhere; }
+/* No name on the account: a line to write the name on. */
+.job-search-record .jsr-blank { display: block; height: 1.2em; max-width: 20rem; border-bottom: 1px solid #000; }
+.job-search-record .jsr-table-wrap { overflow-x: auto; max-width: 100%; }
+/* On a narrow screen the table keeps its shape and scrolls sideways inside
+   its own box, so the preview still looks like the page that prints. */
+.job-search-record .jsr-table { width: 100%; min-width: 38rem; border-collapse: collapse; }
+.job-search-record .jsr-table caption { caption-side: top; padding: 0 0 0.3rem; text-align: left; font-weight: 700; }
+.job-search-record .jsr-table th,
+.job-search-record .jsr-table td { border: 1px solid #000; padding: 0.3rem 0.45rem; text-align: left; vertical-align: top; overflow-wrap: break-word; }
+/* Typed text (employer, job title) may break inside a very long word instead of running off the page. */
+.job-search-record .jsr-table .jsr-typed { overflow-wrap: anywhere; }
+.job-search-record .jsr-table th { font-weight: 700; border-bottom-width: 2px; }
+.job-search-record .jsr-table .jsr-date { white-space: nowrap; overflow-wrap: normal; }
+.job-search-record .jsr-own { margin: 0.9rem 0 0; }
+.job-search-record .jsr-sign { display: flex; flex-wrap: wrap; gap: 0.5rem 2rem; margin: 0; padding-top: 3rem; }
+.job-search-record .jsr-sign > div { flex: 1 1 14rem; border-top: 1px solid #000; padding-top: 0.25rem; font-size: 0.8rem; }
+.job-search-record .jsr-sign > div.jsr-sign-date { flex: 0 1 11rem; }
+
+@media (min-width: 640px) {
+  .job-search-record .jsr-meta { grid-template-columns: 1fr 1fr; }
+}
+
+/* A named page, so the margins here never change how any other page of the
+   app prints. A browser without named pages uses its own default margins. */
+@page job-search-record { size: letter portrait; margin: 0.6in; }
+
+@media print {
+  html:has(.job-search-record),
+  body:has(.job-search-record) {
+    background: #fff !important; height: auto !important; min-height: 0 !important; overflow: visible !important;
+    margin: 0 !important; padding: 0 !important;
+  }
+  body:has(.job-search-record) *:not(:has(.job-search-record)):not(.job-search-record):not(.job-search-record *) { display: none !important; }
+  body:has(.job-search-record) *:has(.job-search-record) {
+    position: static !important; display: block !important; margin: 0 !important; padding: 0 !important; border: 0 !important;
+    min-height: 0 !important; height: auto !important; width: auto !important; max-width: none !important; overflow: visible !important;
+    background: #fff !important; box-shadow: none !important; backdrop-filter: none !important; transform: none !important;
+  }
+  .job-search-record {
+    page: job-search-record;
+    max-width: none !important; margin: 0 !important; padding: 0 !important; border: 0 !important;
+    background: #fff !important; color: #000 !important; font-size: 10.5pt; line-height: 1.3;
+  }
+  .job-search-record * { color: #000 !important; background: transparent !important; box-shadow: none !important; }
+  .job-search-record .jsr-title { font-size: 16pt; }
+  .job-search-record .jsr-meta { grid-template-columns: 1fr 1fr; break-inside: avoid; }
+  .job-search-record .jsr-table-wrap { overflow: visible !important; }
+  .job-search-record .jsr-table { min-width: 0; font-size: 10pt; }
+  /* The header row prints again at the top of each page. */
+  .job-search-record .jsr-table thead { display: table-header-group; }
+  .job-search-record .jsr-table tr { break-inside: avoid; page-break-inside: avoid; }
+  .job-search-record .jsr-table caption { break-after: avoid; page-break-after: avoid; }
+  /* The sentence and the signature lines stay together, on one page. */
+  .job-search-record .jsr-foot { break-inside: avoid; page-break-inside: avoid; }
+}
