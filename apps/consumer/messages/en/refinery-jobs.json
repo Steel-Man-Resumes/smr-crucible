@@ -618,6 +618,7 @@
     "check": "Check: {list}",
     "preferencesNotMatched": "Preferences not matched: {list}",
     "evidenceLine": "Source: {source}. Posted: {posted}. Fetched: {fetched}.",
+    "adzunaAttribution": "Jobs by Adzuna",
     "postedNotSupplied": "not supplied",
     "pickAria": "Pick to tailor (up to 3): {title} at {company}",
     "pickLabel": "Pick to tailor (up to 3)",
