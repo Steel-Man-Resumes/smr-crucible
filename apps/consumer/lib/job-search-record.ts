@@ -72,9 +72,11 @@ export interface JobSearchRecord {
   /** Tracker rows with no usable applied date. They are never on the record. */
   leftOutNoDate: number;
   /**
-   * The part of `leftOutNoDate` that is past the saved stage: jobs moved on
+   * The part of `leftOutNoDate` that is at a live later stage: jobs moved on
    * (to an interview, say) without ever being marked as applied. The tracker
    * has no way to give these a date afterward, so the screen names them.
+   * Saved jobs and closed ones (which include saved jobs the person removed)
+   * are not named: they stay a count.
    */
   leftOutPastSaved: LeftOutJob[];
   /** Rows with an applied date outside the range. */
@@ -215,7 +217,7 @@ const text = (value: unknown) => (typeof value === "string" ? value.replace(/\s+
  * The rows for the record: applications whose applied day is inside the range
  * (both end days included), oldest first. A row with no applied date, or one
  * that cannot be read as a date, is counted in `leftOutNoDate` and never
- * listed, whatever the range. Those of them that are past the saved stage
+ * listed, whatever the range. Those of them at a live later stage
  * are also named in `leftOutPastSaved`.
  */
 export function buildJobSearchRecord(
@@ -231,8 +233,13 @@ export function buildJobSearchRecord(
     const appliedDay = dayKeyOf(row.applied_at, timeZone);
     if (!appliedDay) {
       leftOutNoDate++;
-      if (stageOf(row.status) !== "saved") {
-        leftOutPastSaved.push({ id: row.id, employer: text(row.company), jobTitle: text(row.job_title) });
+      // "closed" is not named: it is also what a saved job becomes when the
+      // person removes it, and those were never applied to.
+      const stage = stageOf(row.status);
+      const employer = text(row.company);
+      const jobTitle = text(row.job_title);
+      if (stage !== "saved" && stage !== "closed" && (employer || jobTitle)) {
+        leftOutPastSaved.push({ id: row.id, employer, jobTitle });
       }
       continue;
     }

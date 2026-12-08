@@ -105,7 +105,7 @@
     "rangeThrough": "Todas las fechas hasta el {to}",
     "caption": "Postulaciones, de la más antigua a la más reciente",
     "col": {
-      "applied": "Fecha marcada como postulada",
+      "applied": "Fecha en que se marcó como postulada",
       "employer": "Empleador",
       "title": "Puesto",
       "location": "Ubicación",
@@ -122,7 +122,7 @@
       "other": "Otra"
     },
     "ownRecord": "Este es el registro personal de quien busca empleo, tal como lo llevó en Steel Man Resumes.",
-    "dateMeaning": "“Fecha marcada como postulada” es el día en que la persona marcó la vacante como postulada en su seguimiento.",
+    "dateMeaning": "“Fecha en que se marcó como postulada” es el día en que quien busca empleo marcó la vacante como postulada en el seguimiento de postulaciones de Steel Man Resumes.",
     "signature": "Firma de quien busca empleo",
     "signDate": "Fecha"
   },

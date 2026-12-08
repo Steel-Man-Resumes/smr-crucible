@@ -72,10 +72,10 @@ export function JobSearchRecordPanel({ applications, accountName }: {
     [applications, range, timeZone]
   );
   const name = recordName(accountName);
-  // Two kinds of job have no date: ones still saved (marking them applied
-  // gives them one) and ones moved on without that step (nothing can). The
-  // second kind is named, so the person knows which jobs to write in.
-  const leftOutSaved = record.leftOutNoDate - record.leftOutPastSaved.length;
+  // Two kinds of job have no date. Saved jobs and removed ones are only
+  // counted. Jobs moved on to a later stage without being marked as applied
+  // are named, so the person knows which ones to write in.
+  const leftOutCounted = record.leftOutNoDate - record.leftOutPastSaved.length;
   const leftOutLaterNames = record.leftOutPastSaved
     .map((j) => (j.employer && j.jobTitle ? `${j.employer} (${j.jobTitle})` : j.employer || j.jobTitle))
     .filter(Boolean)
@@ -154,8 +154,8 @@ export function JobSearchRecordPanel({ applications, accountName }: {
           <div role="status" className="mt-4 space-y-2 text-sm text-t-phos">
             {range.swapped && <p data-testid="job-search-record-swapped">{t("swapped")}</p>}
             <p>{name ? t("nameShown", { name }) : t("nameMissing")}</p>
-            {leftOutSaved > 0 && (
-              <p data-testid="job-search-record-left-out">{t("leftOut", { count: leftOutSaved })}</p>
+            {leftOutCounted > 0 && (
+              <p data-testid="job-search-record-left-out">{t("leftOut", { count: leftOutCounted })}</p>
             )}
             {record.leftOutPastSaved.length > 0 && (
               <p data-testid="job-search-record-left-out-later">
