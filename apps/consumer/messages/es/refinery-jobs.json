@@ -618,6 +618,7 @@
     "check": "Revisa: {list}",
     "preferencesNotMatched": "Preferencias que no coinciden: {list}",
     "evidenceLine": "Fuente: {source}. Publicado: {posted}. Obtenido: {fetched}.",
+    "adzunaAttribution": "Empleos por Adzuna",
     "postedNotSupplied": "no se indicó",
     "pickAria": "Elegir para adaptar mi currículum (hasta 3): {title} en {company}",
     "pickLabel": "Elegir para adaptar (hasta 3)",
