@@ -1,0 +1,334 @@
+/**
+ * The printable job search record (lib/job-search-record.ts): which days a
+ * choice covers, which applications land inside them, and in what order. The
+ * day-boundary cases run in named time zones, so they do not depend on the
+ * machine that runs the tests. All data here is made up.
+ */
+import { describe, it } from "node:test";
+import assert from "node:assert/strict";
+import {
+  addDays,
+  buildJobSearchRecord,
+  dayKeyOf,
+  DEFAULT_RECORD_PRESET,
+  formatDay,
+  isDayKey,
+  recordName,
+  RECORD_PRESETS,
+  resolveRange,
+  stageOf,
+  type RecordSourceRow,
+} from "../job-search-record";
+
+const DENVER = "America/Denver"; // UTC-7 in winter, UTC-6 in summer
+const AUCKLAND = "Pacific/Auckland"; // ahead of UTC
+
+let n = 0;
+function app(over: Partial<RecordSourceRow> = {}): RecordSourceRow {
+  n++;
+  return {
+    id: `app-${String(n).padStart(3, "0")}`,
+    job_title: "Warehouse Associate",
+    company: "Example Warehouse Co",
+    location: "Springfield",
+    status: "applied",
+    status_updated_at: "2026-03-10T18:00:00.000Z",
+    applied_at: "2026-03-10T18:00:00.000Z",
+    ...over,
+  };
+}
+
+describe("day keys", () => {
+  it("accepts real calendar days only", () => {
+    assert.equal(isDayKey("2026-03-09"), true);
+    assert.equal(isDayKey("2028-02-29"), true); // leap year
+    assert.equal(isDayKey("2026-02-29"), false);
+    assert.equal(isDayKey("2026-13-01"), false);
+    assert.equal(isDayKey("03/09/2026"), false);
+    assert.equal(isDayKey(""), false);
+    assert.equal(isDayKey(null), false);
+  });
+
+  it("adds days across month and year ends", () => {
+    assert.equal(addDays("2026-03-01", -1), "2026-02-28");
+    assert.equal(addDays("2026-12-31", 1), "2027-01-01");
+    assert.equal(addDays("2026-03-09", -29), "2026-02-08");
+  });
+
+  it("puts an instant on the person's local calendar day", () => {
+    // 11:30 pm on March 9 in Denver is already March 10 in UTC.
+    assert.equal(dayKeyOf("2026-03-10T05:30:00.000Z", DENVER), "2026-03-09");
+    assert.equal(dayKeyOf("2026-03-10T05:30:00.000Z", "UTC"), "2026-03-10");
+    // The same instant is the afternoon of March 10 in Auckland.
+    assert.equal(dayKeyOf("2026-03-10T05:30:00.000Z", AUCKLAND), "2026-03-10");
+    // 9:00 am on March 10 in Auckland is still March 9 in UTC.
+    assert.equal(dayKeyOf("2026-03-09T20:00:00.000Z", AUCKLAND), "2026-03-10");
+  });
+
+  it("returns null for a missing or unreadable date", () => {
+    assert.equal(dayKeyOf(null, DENVER), null);
+    assert.equal(dayKeyOf(undefined, DENVER), null);
+    assert.equal(dayKeyOf("", DENVER), null);
+    assert.equal(dayKeyOf("not a date", DENVER), null);
+  });
+
+  it("falls back to the machine's own zone when the zone is unknown", () => {
+    const d = new Date(2026, 2, 9, 23, 30); // local 11:30 pm, March 9
+    assert.equal(dayKeyOf(d, "Not/A_Zone"), "2026-03-09");
+    assert.equal(dayKeyOf(d), "2026-03-09");
+    assert.equal(dayKeyOf(d, null), "2026-03-09");
+  });
+});
+
+describe("resolveRange", () => {
+  const today = "2026-03-09";
+
+  it("defaults to the last 30 days and offers every choice once", () => {
+    assert.equal(DEFAULT_RECORD_PRESET, "last30");
+    assert.deepEqual([...RECORD_PRESETS], ["last7", "last30", "thisMonth", "lastMonth", "all", "custom"]);
+  });
+
+  it("last 7 and last 30 days end today and include today", () => {
+    assert.deepEqual(resolveRange("last7", {}, today), { fromDay: "2026-03-03", toDay: "2026-03-09", swapped: false });
+    assert.deepEqual(resolveRange("last30", {}, today), { fromDay: "2026-02-08", toDay: "2026-03-09", swapped: false });
+  });
+
+  it("this month runs from the 1st through today", () => {
+    assert.deepEqual(resolveRange("thisMonth", {}, today), { fromDay: "2026-03-01", toDay: "2026-03-09", swapped: false });
+    assert.deepEqual(resolveRange("thisMonth", {}, "2026-03-01"), { fromDay: "2026-03-01", toDay: "2026-03-01", swapped: false });
+  });
+
+  it("last month is the whole calendar month before, across a year end and a leap February", () => {
+    assert.deepEqual(resolveRange("lastMonth", {}, today), { fromDay: "2026-02-01", toDay: "2026-02-28", swapped: false });
+    assert.deepEqual(resolveRange("lastMonth", {}, "2027-01-15"), { fromDay: "2026-12-01", toDay: "2026-12-31", swapped: false });
+    assert.deepEqual(resolveRange("lastMonth", {}, "2028-03-31"), { fromDay: "2028-02-01", toDay: "2028-02-29", swapped: false });
+  });
+
+  it("everything has no first day", () => {
+    assert.deepEqual(resolveRange("all", {}, today), { fromDay: null, toDay: today, swapped: false });
+  });
+
+  it("custom uses the two typed days as they are", () => {
+    assert.deepEqual(resolveRange("custom", { from: "2026-01-05", to: "2026-01-20" }, today), {
+      fromDay: "2026-01-05", toDay: "2026-01-20", swapped: false,
+    });
+    assert.deepEqual(resolveRange("custom", { from: "2026-01-05", to: "2026-01-05" }, today), {
+      fromDay: "2026-01-05", toDay: "2026-01-05", swapped: false,
+    });
+  });
+
+  it("a reversed custom range is put in order and says so", () => {
+    assert.deepEqual(resolveRange("custom", { from: "2026-01-20", to: "2026-01-05" }, today), {
+      fromDay: "2026-01-05", toDay: "2026-01-20", swapped: true,
+    });
+  });
+
+  it("an empty or unreadable custom day opens that end", () => {
+    assert.deepEqual(resolveRange("custom", { from: "", to: "2026-01-20" }, today), { fromDay: null, toDay: "2026-01-20", swapped: false });
+    assert.deepEqual(resolveRange("custom", { from: "2026-01-05", to: "" }, today), { fromDay: "2026-01-05", toDay: today, swapped: false });
+    assert.deepEqual(resolveRange("custom", { from: "nope", to: null }, today), { fromDay: null, toDay: today, swapped: false });
+    assert.deepEqual(resolveRange("custom", {}, today), { fromDay: null, toDay: today, swapped: false });
+  });
+});
+
+describe("buildJobSearchRecord", () => {
+  const march = { fromDay: "2026-03-01", toDay: "2026-03-09" };
+
+  it("an empty list gives an empty record", () => {
+    assert.deepEqual(buildJobSearchRecord([], march, DENVER), { rows: [], leftOutNoDate: 0, outsideRange: 0 });
+    assert.deepEqual(buildJobSearchRecord(null, march, DENVER), { rows: [], leftOutNoDate: 0, outsideRange: 0 });
+    assert.deepEqual(buildJobSearchRecord(undefined, march, DENVER), { rows: [], leftOutNoDate: 0, outsideRange: 0 });
+  });
+
+  it("includes both end days, to the last instant, in the person's zone", () => {
+    // Denver is UTC-7 on March 1 and, after the clocks change on March 8, UTC-6 on March 9.
+    const firstInstant = app({ id: "first-instant", applied_at: "2026-03-01T07:00:00.000Z" }); // 12:00:00 am Mar 1
+    const justBefore = app({ id: "just-before", applied_at: "2026-03-01T06:59:59.999Z" }); // 11:59:59 pm Feb 28
+    const lateLastDay = app({ id: "late-last-day", applied_at: "2026-03-10T05:30:00.000Z" }); // 11:30 pm Mar 9
+    const lastInstant = app({ id: "last-instant", applied_at: "2026-03-10T05:59:59.999Z" }); // 11:59:59 pm Mar 9
+    const justAfter = app({ id: "just-after", applied_at: "2026-03-10T06:00:00.000Z" }); // 12:00:00 am Mar 10
+    const out = buildJobSearchRecord([justAfter, lastInstant, lateLastDay, justBefore, firstInstant], march, DENVER);
+    assert.deepEqual(out.rows.map((r) => r.id), ["first-instant", "late-last-day", "last-instant"]);
+    assert.deepEqual(out.rows.map((r) => r.appliedDay), ["2026-03-01", "2026-03-09", "2026-03-09"]);
+    assert.equal(out.outsideRange, 2);
+    assert.equal(out.leftOutNoDate, 0);
+  });
+
+  it("the same instants land on different days for a person in another zone", () => {
+    // 11:30 pm March 9 in Denver is 6:30 pm March 10 in Auckland: outside a range that ends March 9.
+    const late = app({ id: "late", applied_at: "2026-03-10T05:30:00.000Z" });
+    assert.deepEqual(buildJobSearchRecord([late], march, DENVER).rows.map((r) => r.id), ["late"]);
+    assert.deepEqual(buildJobSearchRecord([late], march, AUCKLAND).rows, []);
+    assert.equal(buildJobSearchRecord([late], march, AUCKLAND).outsideRange, 1);
+  });
+
+  it("a one-day range keeps the whole day, on the short day when clocks change", () => {
+    // March 8, 2026 is 23 hours long in Denver.
+    const day = { fromDay: "2026-03-08", toDay: "2026-03-08" };
+    const start = app({ id: "start", applied_at: "2026-03-08T07:00:00.000Z" }); // 12:00 am MST
+    const end = app({ id: "end", applied_at: "2026-03-09T05:59:59.000Z" }); // 11:59:59 pm MDT
+    const next = app({ id: "next", applied_at: "2026-03-09T06:00:00.000Z" }); // 12:00 am Mar 9 MDT
+    const prev = app({ id: "prev", applied_at: "2026-03-08T06:59:59.000Z" }); // 11:59:59 pm Mar 7 MST
+    assert.deepEqual(buildJobSearchRecord([next, end, start, prev], day, DENVER).rows.map((r) => r.id), ["start", "end"]);
+  });
+
+  it("leaves out rows with no applied date and counts them, whatever the range", () => {
+    const saved = app({ id: "saved", status: "saved", applied_at: null });
+    const missing = app({ id: "missing", status: "interviewing", applied_at: undefined });
+    const blank = app({ id: "blank", applied_at: "" });
+    const garbled = app({ id: "garbled", applied_at: "not a date" });
+    const kept = app({ id: "kept", applied_at: "2026-03-05T18:00:00.000Z" });
+    const out = buildJobSearchRecord([saved, missing, kept, blank, garbled], march, DENVER);
+    assert.deepEqual(out.rows.map((r) => r.id), ["kept"]);
+    assert.equal(out.leftOutNoDate, 4);
+    assert.equal(out.outsideRange, 0);
+    const everything = buildJobSearchRecord([saved, missing, kept, blank, garbled], { fromDay: null, toDay: "2026-03-09" }, DENVER);
+    assert.deepEqual(everything.rows.map((r) => r.id), ["kept"]);
+    assert.equal(everything.leftOutNoDate, 4);
+  });
+
+  it("an open first day takes everything through the last day", () => {
+    const old = app({ id: "old", applied_at: "2019-06-01T12:00:00.000Z" });
+    const late = app({ id: "late", applied_at: "2026-03-10T12:00:00.000Z" });
+    const out = buildJobSearchRecord([late, old], { fromDay: null, toDay: "2026-03-09" }, DENVER);
+    assert.deepEqual(out.rows.map((r) => r.id), ["old"]);
+    assert.equal(out.outsideRange, 1);
+  });
+
+  it("a reversed custom range, once resolved, selects the same rows as the range typed in order", () => {
+    const rows = [
+      app({ id: "a", applied_at: "2026-01-04T12:00:00.000Z" }),
+      app({ id: "b", applied_at: "2026-01-05T12:00:00.000Z" }),
+      app({ id: "c", applied_at: "2026-01-20T12:00:00.000Z" }),
+      app({ id: "d", applied_at: "2026-01-21T12:00:00.000Z" }),
+    ];
+    const reversed = resolveRange("custom", { from: "2026-01-20", to: "2026-01-05" }, "2026-03-09");
+    const ordered = resolveRange("custom", { from: "2026-01-05", to: "2026-01-20" }, "2026-03-09");
+    assert.equal(reversed.swapped, true);
+    assert.deepEqual(buildJobSearchRecord(rows, reversed, DENVER).rows.map((r) => r.id), ["b", "c"]);
+    assert.deepEqual(buildJobSearchRecord(rows, reversed, DENVER), buildJobSearchRecord(rows, ordered, DENVER));
+  });
+
+  it("lists oldest first, by the instant and not by the order the tracker returned", () => {
+    const rows = [
+      app({ id: "third", applied_at: "2026-03-07T15:00:00.000Z" }),
+      app({ id: "first", applied_at: "2026-03-02T15:00:00.000Z" }),
+      app({ id: "second-late", applied_at: "2026-03-05T22:00:00.000Z" }),
+      app({ id: "second-early", applied_at: "2026-03-05T14:00:00.000Z" }),
+    ];
+    const out = buildJobSearchRecord(rows, march, DENVER);
+    assert.deepEqual(out.rows.map((r) => r.id), ["first", "second-early", "second-late", "third"]);
+  });
+
+  it("breaks an exact tie the same way every time: employer, then job title, then id", () => {
+    const at = "2026-03-05T14:00:00.000Z";
+    const rows = [
+      app({ id: "z", company: "Example Bakery", job_title: "Baker", applied_at: at }),
+      app({ id: "b", company: "Example Bakery", job_title: "Baker", applied_at: at }),
+      app({ id: "c", company: "Example Bakery", job_title: "Assistant Baker", applied_at: at }),
+      app({ id: "d", company: "Example Auto Shop", job_title: "Technician", applied_at: at }),
+    ];
+    const once = buildJobSearchRecord(rows, march, DENVER).rows.map((r) => r.id);
+    const again = buildJobSearchRecord([...rows].reverse(), march, DENVER).rows.map((r) => r.id);
+    assert.deepEqual(once, ["d", "c", "b", "z"]);
+    assert.deepEqual(again, once);
+  });
+
+  it("does not change the list it was given", () => {
+    const rows = [app({ id: "two", applied_at: "2026-03-07T15:00:00.000Z" }), app({ id: "one", applied_at: "2026-03-02T15:00:00.000Z" })];
+    const before = JSON.stringify(rows);
+    buildJobSearchRecord(rows, march, DENVER);
+    assert.equal(JSON.stringify(rows), before);
+  });
+
+  it("carries the employer, title, location and stage as the tracker has them", () => {
+    const row = app({
+      id: "one",
+      company: "  Example   Warehouse Co ",
+      job_title: "Forklift Operator\n(2nd shift)",
+      location: null,
+      status: "interviewing",
+      applied_at: "2026-03-03T18:00:00.000Z",
+      status_updated_at: "2026-03-07T02:30:00.000Z", // 7:30 pm March 6 in Denver
+    });
+    assert.deepEqual(buildJobSearchRecord([row], march, DENVER).rows, [{
+      id: "one",
+      appliedDay: "2026-03-03",
+      employer: "Example Warehouse Co",
+      jobTitle: "Forklift Operator (2nd shift)",
+      location: "",
+      stage: "interviewing",
+      stageDay: "2026-03-06",
+    }]);
+  });
+
+  it("a record row has no place for notes or any other tracker field", () => {
+    const row = {
+      ...app({ id: "one", applied_at: "2026-03-03T18:00:00.000Z" }),
+      notes: "PRIVATE NOTE TEXT",
+      salary: "$20/hr",
+      description: "PRIVATE DESCRIPTION TEXT",
+      apply_url: "https://example.com/apply",
+    } as RecordSourceRow;
+    const out = buildJobSearchRecord([row], march, DENVER);
+    assert.deepEqual(Object.keys(out.rows[0]).sort(), ["appliedDay", "employer", "id", "jobTitle", "location", "stage", "stageDay"]);
+    assert.ok(!JSON.stringify(out).includes("PRIVATE"));
+    assert.ok(!JSON.stringify(out).includes("example.com"));
+  });
+});
+
+describe("stageOf", () => {
+  it("keeps the tracker's own stages", () => {
+    for (const s of ["saved", "applied", "heard_back", "interviewing", "offered"] as const) assert.equal(stageOf(s), s);
+  });
+
+  it("prints one neutral stage for both ways a row ends", () => {
+    // The tracker's Remove button stores "rejected", so the record cannot say an employer turned the person down.
+    assert.equal(stageOf("rejected"), "closed");
+    assert.equal(stageOf("declined"), "closed");
+  });
+
+  it("never passes unknown status text through", () => {
+    assert.equal(stageOf("something else"), "other");
+    assert.equal(stageOf(""), "other");
+    assert.equal(stageOf(null), "other");
+    assert.equal(stageOf(undefined), "other");
+  });
+});
+
+describe("recordName", () => {
+  it("uses the account's name, trimmed", () => {
+    assert.equal(recordName("  Pat   Example "), "Pat Example");
+  });
+
+  it("is null (a blank line to write on) when there is no name", () => {
+    assert.equal(recordName(""), null);
+    assert.equal(recordName("   "), null);
+    assert.equal(recordName(null), null);
+    assert.equal(recordName(undefined), null);
+    assert.equal(recordName(42), null);
+  });
+
+  it("never returns an email address as a name", () => {
+    assert.equal(recordName("pat@example.com"), null);
+    assert.equal(recordName("Pat <pat@example.com>"), null);
+  });
+});
+
+describe("formatDay", () => {
+  it("writes the day in the reader's language", () => {
+    assert.equal(formatDay("2026-03-09", "en"), "March 9, 2026");
+    assert.equal(formatDay("2026-03-09", "es"), "9 de marzo de 2026");
+    assert.equal(formatDay("2026-03-09", "en", "medium"), "Mar 9, 2026");
+    assert.match(formatDay("2026-03-09", "es", "medium"), /^9 mar\.? 2026$/);
+  });
+
+  it("does not shift the day", () => {
+    assert.equal(formatDay("2026-01-01", "en"), "January 1, 2026");
+    assert.equal(formatDay("2026-12-31", "en"), "December 31, 2026");
+  });
+
+  it("is empty for something that is not a day", () => {
+    assert.equal(formatDay("nope", "en"), "");
+  });
+});
