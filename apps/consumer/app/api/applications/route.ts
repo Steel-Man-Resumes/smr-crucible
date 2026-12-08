@@ -8,6 +8,7 @@
 
 import { NextResponse } from "next/server";
 import { effectiveAuth as auth } from "@/lib/effective-auth";
+import { appliedAtOnCreate, appliedAtOnStatusChange } from "@/lib/application-applied-date";
 
 export const maxDuration = 10;
 
@@ -99,9 +100,11 @@ export async function POST(request: Request) {
       const params: unknown[] = [body.status];
       let paramIdx = 2;
 
-      if (body.status === "applied" && !body.applied_at) {
-        sets.push(`applied_at = NOW()`);
-      }
+      // A job moved straight from saved to a later stage gets a date too
+      // (lib/application-applied-date.ts). Moving to a later stage never
+      // moves a date the job already has.
+      const appliedAtSet = appliedAtOnStatusChange(body.status, body.applied_at, previousStatus);
+      if (appliedAtSet) sets.push(appliedAtSet);
       if (body.notes !== undefined) {
         sets.push(`notes = $${paramIdx}`);
         params.push(body.notes);
@@ -234,8 +237,7 @@ export async function POST(request: Request) {
       employer_website: body.employer_website || null,
       status: body.status || "saved",
       status_updated_at: new Date().toISOString(),
-      applied_at:
-        body.status === "applied" ? new Date().toISOString() : null,
+      applied_at: appliedAtOnCreate(body.status, new Date().toISOString()),
       ...jdSnapshot,
     });
 
