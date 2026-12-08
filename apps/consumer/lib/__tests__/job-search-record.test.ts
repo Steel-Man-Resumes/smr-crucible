@@ -138,9 +138,9 @@ describe("buildJobSearchRecord", () => {
   const march = { fromDay: "2026-03-01", toDay: "2026-03-09" };
 
   it("an empty list gives an empty record", () => {
-    assert.deepEqual(buildJobSearchRecord([], march, DENVER), { rows: [], leftOutNoDate: 0, outsideRange: 0 });
-    assert.deepEqual(buildJobSearchRecord(null, march, DENVER), { rows: [], leftOutNoDate: 0, outsideRange: 0 });
-    assert.deepEqual(buildJobSearchRecord(undefined, march, DENVER), { rows: [], leftOutNoDate: 0, outsideRange: 0 });
+    assert.deepEqual(buildJobSearchRecord([], march, DENVER), { rows: [], leftOutNoDate: 0, leftOutPastSaved: [], outsideRange: 0 });
+    assert.deepEqual(buildJobSearchRecord(null, march, DENVER), { rows: [], leftOutNoDate: 0, leftOutPastSaved: [], outsideRange: 0 });
+    assert.deepEqual(buildJobSearchRecord(undefined, march, DENVER), { rows: [], leftOutNoDate: 0, leftOutPastSaved: [], outsideRange: 0 });
   });
 
   it("includes both end days, to the last instant, in the person's zone", () => {
@@ -188,6 +188,27 @@ describe("buildJobSearchRecord", () => {
     const everything = buildJobSearchRecord([saved, missing, kept, blank, garbled], { fromDay: null, toDay: "2026-03-09" }, DENVER);
     assert.deepEqual(everything.rows.map((r) => r.id), ["kept"]);
     assert.equal(everything.leftOutNoDate, 4);
+  });
+
+  it("names the no-date jobs that are past saved, and only those", () => {
+    // "I got an interview" on a saved job never stamps an applied date, and the
+    // tracker has no mark-applied control after the saved stage.
+    const saved = app({ id: "saved", status: "saved", applied_at: null, company: "Example Grocery", job_title: "Stock Clerk" });
+    const interview = app({ id: "interview", status: "interviewing", applied_at: null, company: "  Demo Auto   Shop ", job_title: "Lube Technician" });
+    const offer = app({ id: "offer", status: "offered", applied_at: null, company: "", job_title: "Baker's Helper" });
+    const closed = app({ id: "closed", status: "rejected", applied_at: null, company: "Sample Bakery", job_title: "" });
+    const kept = app({ id: "kept", applied_at: "2026-03-05T18:00:00.000Z" });
+    const out = buildJobSearchRecord([saved, interview, kept, offer, closed], march, DENVER);
+    assert.deepEqual(out.rows.map((r) => r.id), ["kept"]);
+    assert.equal(out.leftOutNoDate, 4);
+    assert.deepEqual(out.leftOutPastSaved, [
+      { id: "interview", employer: "Demo Auto Shop", jobTitle: "Lube Technician" },
+      { id: "offer", employer: "", jobTitle: "Baker's Helper" },
+      { id: "closed", employer: "Sample Bakery", jobTitle: "" },
+    ]);
+    // A job that has its date is never named, whatever its stage.
+    const dated = app({ id: "dated", status: "interviewing", applied_at: "2026-03-06T18:00:00.000Z" });
+    assert.deepEqual(buildJobSearchRecord([dated, saved], march, DENVER).leftOutPastSaved, []);
   });
 
   it("an open first day takes everything through the last day", () => {
@@ -393,6 +414,32 @@ describe("the record's words (messages/en and /es, refineryResume.jobSearchRecor
     assert.match(page, /\{canPrintRecord && apps\.length > 0 && \(\s*<JobSearchRecordPanel\b/);
     // The name comes from the account, and nothing else about the account is handed over.
     assert.match(page, /<JobSearchRecordPanel applications=\{apps\} accountName=\{sessionUser\?\.name\} \/>/);
+  });
+
+  it("the printed sheet says what its date is, in both languages", () => {
+    // The stored date is the day the person pressed "I applied", which can be
+    // later than the day they applied. The sheet must say so on paper, not
+    // only on screen.
+    const en = MESSAGES.en.refineryResume.jobSearchRecord as Record<string, any>;
+    const es = MESSAGES.es.refineryResume.jobSearchRecord as Record<string, any>;
+    assert.equal(en.col.applied, "Date marked applied");
+    assert.equal(es.col.applied, "Fecha marcada como postulada");
+    assert.ok(en.dateMeaning.includes(en.col.applied) && /marked the job as applied/.test(en.dateMeaning));
+    assert.ok(es.dateMeaning.includes(es.col.applied) && /marcó la vacante como postulada/.test(es.dateMeaning));
+    assert.ok(!/entered/.test(en.ownRecord) && !/anotó/.test(es.ownRecord), "the date is not something the person typed in");
+    const sheet = readFileSync(join(CONSUMER, "components", "apply", "JobSearchRecordSheet.tsx"), "utf8");
+    assert.match(sheet, /<div className="jsr-foot">[\s\S]*t\("dateMeaning"\)[\s\S]*t\("signature"\)/);
+  });
+
+  it("the screen names the jobs that can never get a date, apart from saved ones", () => {
+    const panel = readFileSync(join(CONSUMER, "components", "apply", "JobSearchRecordPanel.tsx"), "utf8");
+    assert.match(panel, /const leftOutSaved = record\.leftOutNoDate - record\.leftOutPastSaved\.length;/);
+    assert.match(panel, /t\("leftOut", \{ count: leftOutSaved \}\)/);
+    assert.match(panel, /t\("leftOutLater", \{ count: record\.leftOutPastSaved\.length, jobs: leftOutLaterNames \}\)/);
+    for (const locale of ["en", "es"] as const) {
+      const line = MESSAGES[locale].refineryResume.jobSearchRecord.leftOutLater as string;
+      assert.ok(line.includes("{jobs}") && /plural/.test(line), locale);
+    }
   });
 
   it("the record sheet never reads the notes field or an email address", () => {

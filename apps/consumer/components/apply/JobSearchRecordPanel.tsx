@@ -72,6 +72,14 @@ export function JobSearchRecordPanel({ applications, accountName }: {
     [applications, range, timeZone]
   );
   const name = recordName(accountName);
+  // Two kinds of job have no date: ones still saved (marking them applied
+  // gives them one) and ones moved on without that step (nothing can). The
+  // second kind is named, so the person knows which jobs to write in.
+  const leftOutSaved = record.leftOutNoDate - record.leftOutPastSaved.length;
+  const leftOutLaterNames = record.leftOutPastSaved
+    .map((j) => (j.employer && j.jobTitle ? `${j.employer} (${j.jobTitle})` : j.employer || j.jobTitle))
+    .filter(Boolean)
+    .join("; ");
 
   // A panel left open past midnight still prints today's date and today's
   // range: the day is read again right before the browser lays out the page.
@@ -146,8 +154,13 @@ export function JobSearchRecordPanel({ applications, accountName }: {
           <div role="status" className="mt-4 space-y-2 text-sm text-t-phos">
             {range.swapped && <p data-testid="job-search-record-swapped">{t("swapped")}</p>}
             <p>{name ? t("nameShown", { name }) : t("nameMissing")}</p>
-            {record.leftOutNoDate > 0 && (
-              <p data-testid="job-search-record-left-out">{t("leftOut", { count: record.leftOutNoDate })}</p>
+            {leftOutSaved > 0 && (
+              <p data-testid="job-search-record-left-out">{t("leftOut", { count: leftOutSaved })}</p>
+            )}
+            {record.leftOutPastSaved.length > 0 && (
+              <p data-testid="job-search-record-left-out-later">
+                {t("leftOutLater", { count: record.leftOutPastSaved.length, jobs: leftOutLaterNames })}
+              </p>
             )}
             {record.rows.length === 0 ? (
               <p data-testid="job-search-record-empty" className="font-semibold text-t-white">{t("emptyRange")}</p>

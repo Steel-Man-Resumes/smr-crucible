@@ -93,6 +93,7 @@ export function JobSearchRecordSheet({ rows, name, fromDay, toDay, printedDay, l
 
       <div className="jsr-foot">
         <p className="jsr-own">{t("ownRecord")}</p>
+        <p className="jsr-own" data-testid="job-search-record-date-meaning">{t("dateMeaning")}</p>
         <div className="jsr-sign">
           <div>{t("signature")}</div>
           <div className="jsr-sign-date">{t("signDate")}</div>

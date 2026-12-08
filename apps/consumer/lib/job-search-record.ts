@@ -60,10 +60,23 @@ export interface RecordRange {
   swapped: boolean;
 }
 
+/** A job that is not on the record, named so the person can write it in. */
+export interface LeftOutJob {
+  id: string;
+  employer: string;
+  jobTitle: string;
+}
+
 export interface JobSearchRecord {
   rows: RecordRow[];
   /** Tracker rows with no usable applied date. They are never on the record. */
   leftOutNoDate: number;
+  /**
+   * The part of `leftOutNoDate` that is past the saved stage: jobs moved on
+   * (to an interview, say) without ever being marked as applied. The tracker
+   * has no way to give these a date afterward, so the screen names them.
+   */
+  leftOutPastSaved: LeftOutJob[];
   /** Rows with an applied date outside the range. */
   outsideRange: number;
 }
@@ -202,7 +215,8 @@ const text = (value: unknown) => (typeof value === "string" ? value.replace(/\s+
  * The rows for the record: applications whose applied day is inside the range
  * (both end days included), oldest first. A row with no applied date, or one
  * that cannot be read as a date, is counted in `leftOutNoDate` and never
- * listed, whatever the range.
+ * listed, whatever the range. Those of them that are past the saved stage
+ * are also named in `leftOutPastSaved`.
  */
 export function buildJobSearchRecord(
   source: readonly RecordSourceRow[] | null | undefined,
@@ -211,11 +225,15 @@ export function buildJobSearchRecord(
 ): JobSearchRecord {
   const kept: Array<RecordRow & { at: number }> = [];
   let leftOutNoDate = 0;
+  const leftOutPastSaved: LeftOutJob[] = [];
   let outsideRange = 0;
   for (const row of source ?? []) {
     const appliedDay = dayKeyOf(row.applied_at, timeZone);
     if (!appliedDay) {
       leftOutNoDate++;
+      if (stageOf(row.status) !== "saved") {
+        leftOutPastSaved.push({ id: row.id, employer: text(row.company), jobTitle: text(row.job_title) });
+      }
       continue;
     }
     if ((range.fromDay && appliedDay < range.fromDay) || appliedDay > range.toDay) {
@@ -240,7 +258,7 @@ export function buildJobSearchRecord(
       a.jobTitle.localeCompare(b.jobTitle) ||
       (a.id < b.id ? -1 : a.id > b.id ? 1 : 0)
   );
-  return { rows: kept.map(({ at: _at, ...row }) => row), leftOutNoDate, outsideRange };
+  return { rows: kept.map(({ at: _at, ...row }) => row), leftOutNoDate, leftOutPastSaved, outsideRange };
 }
 
 /**

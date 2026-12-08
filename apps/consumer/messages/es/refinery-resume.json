@@ -75,7 +75,7 @@
     "open": "Imprimir mi búsqueda de empleo",
     "panelTitle": "Tu registro de búsqueda de empleo",
     "panelIntro": "Elige las fechas que necesitas. Luego imprime el registro o guárdalo como PDF desde la ventana de impresión.",
-    "rangeLegend": "¿Qué fechas? Se cuenta la fecha en que postulaste.",
+    "rangeLegend": "¿Qué fechas? Se cuenta el día en que marcaste cada vacante como postulada.",
     "preset": {
       "last7": "Últimos 7 días",
       "last30": "Últimos 30 días",
@@ -87,10 +87,11 @@
     "customFrom": "Desde",
     "customTo": "Hasta",
     "swapped": "La fecha Desde era posterior a la fecha Hasta, así que las invertimos.",
-    "dateNote": "La fecha de postulación es el día en que marcaste la vacante como postulada en tu seguimiento.",
+    "dateNote": "La fecha del registro es el día en que marcaste la vacante como postulada en tu seguimiento. Si la marcaste días después de postular, el registro muestra el día en que la marcaste.",
     "nameShown": "Nombre en el registro: {name}",
     "nameMissing": "Tu cuenta no tiene nombre. El registro sale con una línea en blanco para que lo escribas a mano.",
     "leftOut": "{count, plural, =1 {# vacante de tu seguimiento no tiene fecha de postulación, así que no sale en este registro.} other {# vacantes de tu seguimiento no tienen fecha de postulación, así que no salen en este registro.}} Una vacante recibe fecha cuando la marcas como postulada.",
+    "leftOutLater": "{count, plural, =1 {# vacante pasó a una etapa posterior sin marcarse como postulada, así que no tiene fecha y no sale en este registro: {jobs}. Si la necesitas en el registro, anótala a mano después de imprimir.} other {# vacantes pasaron a una etapa posterior sin marcarse como postuladas, así que no tienen fecha y no salen en este registro: {jobs}. Si las necesitas en el registro, anótalas a mano después de imprimir.}}",
     "emptyRange": "No hay vacantes marcadas como postuladas en estas fechas, así que no hay nada que imprimir. Elige otras fechas.",
     "listed": "{count, plural, =1 {# postulación} other {# postulaciones}} en este registro.",
     "print": "Imprimir este registro",
@@ -104,7 +105,7 @@
     "rangeThrough": "Todas las fechas hasta el {to}",
     "caption": "Postulaciones, de la más antigua a la más reciente",
     "col": {
-      "applied": "Fecha de postulación",
+      "applied": "Fecha marcada como postulada",
       "employer": "Empleador",
       "title": "Puesto",
       "location": "Ubicación",
@@ -120,7 +121,8 @@
       "closed": "Cerrada",
       "other": "Otra"
     },
-    "ownRecord": "Este es el registro personal de quien busca empleo, tal como lo anotó en Steel Man Resumes.",
+    "ownRecord": "Este es el registro personal de quien busca empleo, tal como lo llevó en Steel Man Resumes.",
+    "dateMeaning": "“Fecha marcada como postulada” es el día en que la persona marcó la vacante como postulada en su seguimiento.",
     "signature": "Firma de quien busca empleo",
     "signDate": "Fecha"
   },
