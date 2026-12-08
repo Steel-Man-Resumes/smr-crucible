@@ -71,6 +71,59 @@
       "days": "{n}d ago"
     }
   },
+  "jobSearchRecord": {
+    "open": "Print my job search",
+    "panelTitle": "Your job search record",
+    "panelIntro": "Pick the dates you need. Then print the record, or save it as a PDF from the print window.",
+    "rangeLegend": "Which dates? This goes by the date you applied.",
+    "preset": {
+      "last7": "Last 7 days",
+      "last30": "Last 30 days",
+      "thisMonth": "This month",
+      "lastMonth": "Last month",
+      "all": "Everything",
+      "custom": "Pick my own dates"
+    },
+    "customFrom": "From",
+    "customTo": "To",
+    "swapped": "Your From date was after your To date, so we switched them.",
+    "dateNote": "The date applied is the day you marked the job as applied in your tracker.",
+    "nameShown": "Name on the record: {name}",
+    "nameMissing": "Your account has no name on it. The record prints a blank line so you can write your name in.",
+    "leftOut": "{count, plural, =1 {# job in your tracker has no date applied, so it is not on this record.} other {# jobs in your tracker have no date applied, so they are not on this record.}} A job gets a date when you mark it as applied.",
+    "emptyRange": "No jobs are marked as applied in these dates, so there is nothing to print. Pick different dates.",
+    "listed": "{count, plural, =1 {# application} other {# applications}} on this record.",
+    "print": "Print this record",
+    "previewLabel": "This is what prints:",
+    "title": "Job Search Record",
+    "name": "Name",
+    "dates": "Dates",
+    "total": "Applications listed",
+    "printed": "Date printed",
+    "rangeBetween": "{from} to {to}",
+    "rangeThrough": "All dates through {to}",
+    "caption": "Applications, oldest first",
+    "col": {
+      "applied": "Date applied",
+      "employer": "Employer",
+      "title": "Job title",
+      "location": "Location",
+      "stage": "Current stage",
+      "stageDate": "Stage last changed"
+    },
+    "stage": {
+      "saved": "Saved",
+      "applied": "Applied",
+      "heard_back": "Heard back",
+      "interviewing": "Interviewing",
+      "offered": "Offer received",
+      "closed": "Closed",
+      "other": "Other"
+    },
+    "ownRecord": "This is the job seeker’s own record of their job search, as they entered it in Steel Man Resumes.",
+    "signature": "Job seeker’s signature",
+    "signDate": "Date"
+  },
   "apply": {
     "rec": {
       "as_is": "Your resume already covers this job well. You can send it as-is.",
