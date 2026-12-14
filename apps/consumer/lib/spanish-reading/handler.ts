@@ -38,9 +38,9 @@ import { buildReadingPrompt, normalizeResumeText, READING_MAX_CHARS } from "./pr
 export const LANE_D_CALLS_PER_VERSION = 2;
 /** The ledger endpoint name. Registered in lib/ai-operation-policy.ts so the owner can cap it per day. */
 export const READING_ENDPOINT = "spanish-reading";
-/** Haiku 4.5 reads a resume of a few thousand tokens and answers in about as many. */
+/** The fast model reads a resume of a few thousand tokens and answers in about as many. (Room for the model's own thinking is added in lib/ai-call.ts.) */
 export const READING_MAX_OUTPUT_TOKENS = 4000;
-/** Low, so the same resume reads the same way twice. */
+/** Low, so the same resume reads the same way twice. Sent only to a model that accepts a temperature; the 5.x fast model does not (lib/ai/models.ts). The same-version cache above is what keeps one resume's reading the same. */
 export const READING_TEMPERATURE = 0.2;
 
 export type ResumeLoad =

@@ -294,7 +294,9 @@ test("the planner's AI call goes through admission, the router and failover; cop
   assert.match(route, /modelProvider: answeredBy\.provider/, "the decision log names the provider that actually answered");
   assert.match(route, /offered: candidates\.map/);
   assert.match(read("lib/ai-operation-policy.ts"), /'career-plan'/);
-  assert.match(read("lib/ai-call.ts"), /\.find\(\(b: \{ type\?: string \}\) => b\.type === "text"\)/);
+  // The reply is read by block type (a 5.x reply can start with a thinking block), every text block joined.
+  assert.match(read("lib/ai-call.ts"), /return anthropicReplyText\(data\);/);
+  assert.match(read("lib/ai/models.ts"), /b\.type === "text" && typeof b\.text === "string"/);
   for (const p of ["components/paths/CareerPlanner.tsx", "lib/career-plan/questions.ts", "lib/career-plan/catalog.ts", "lib/career-plan/plan.ts"]) {
     const src = read(p);
     assert.ok(!src.includes("—"), `${p} has an em dash`);
