@@ -91,17 +91,19 @@ describe("the route", () => {
     assert.equal(countsForProgression("spanish-reading"), false);
   });
 
-  it("the model call is Haiku 4.5, one provider, low temperature, and the ledger key is passed", () => {
+  it("the model call is the fast tier, one provider, low temperature where the model takes one, and the ledger key is passed", () => {
     const deps = code(read("lib/spanish-reading/deps.ts"));
     assert.match(deps, /MODEL_FAST/);
     assert.match(deps, /anthropicOnly: true/);
     assert.match(deps, /temperature: input\.temperature/);
     assert.match(deps, /eventKey: input\.eventKey/);
     const models = read("lib/ai/models.ts");
-    assert.match(models, /MODEL_FAST = "claude-haiku-4-5"/);
-    // callAnthropic sends temperature only when a caller sets it: every other caller's request is unchanged.
+    assert.match(models, /MODEL_FAST = "claude-haiku-5-5"/);
+    // callAnthropic hands the caller's temperature to anthropicCallParams, which sends it only
+    // when a caller set one AND the model accepts one: every other caller's request is unchanged.
     const call = read("lib/ai-call.ts");
-    assert.match(call, /typeof meta\?\.temperature === "number" \? \{ temperature: meta\.temperature \} : \{\}/);
+    assert.match(call, /\.\.\.anthropicCallParams\(model, maxTokens, meta\?\.temperature\)/);
+    assert.match(models, /typeof temperature === "number" \? \{ temperature \} : \{\}/);
   });
 });
 
