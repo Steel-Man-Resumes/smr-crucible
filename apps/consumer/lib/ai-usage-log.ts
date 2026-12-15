@@ -10,9 +10,12 @@ const PRICES: Record<string, ModelPrice> = {
   'claude-sonnet-5': { input: 2, output: 10, cacheRead: .2 },
   'claude-sonnet-5-5': { input: 2, output: 10, cacheRead: .1 },
   'claude-haiku-4-5': { input: 1, output: 5, cacheRead: .1 },
+  // Prompts up to 100K tokens (every call here). Read from Anthropic's pricing page 2026-12-13.
+  'claude-haiku-5-5': { input: .1, output: .5, cacheRead: .01 },
   'claude-opus-4-6': { input: 5, output: 25, cacheRead: .5 },
   'claude-opus-4-7': { input: 5, output: 25, cacheRead: .5 },
   'claude-opus-4-8': { input: 5, output: 25, cacheRead: .5 },
+  'claude-opus-5-5': { input: 4, output: 20, cacheRead: .2 },
   'gpt-4.1-mini': { input: .4, output: 1.6, cacheRead: .1 },
   'gpt-4o': { input: 2.5, output: 10, cacheRead: 1.25 },
   'gpt-4o-mini': { input: .15, output: .6, cacheRead: .075 },
@@ -42,7 +45,7 @@ export interface AiCallMeta {
   outcome?: 'succeeded' | 'failed' | 'unknown';
   /** Provider gave no usage (including transport failures). Never imply free. */
   usageMissing?: boolean;
-  /** Sampling temperature for the Anthropic call. Unset sends nothing (the provider default), as every other caller does. Never stored. */
+  /** Sampling temperature for the Anthropic call. Unset sends nothing (the provider default), as every other caller does. A 5.x model rejects any temperature, so it is not sent there (anthropicCallParams). Never stored. */
   temperature?: number;
 }
 export interface CostMeasurement {
