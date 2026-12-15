@@ -12,10 +12,22 @@
  * where you are signed in to the Refinery as a platform admin. The public
  * payload no longer names the database role or lists tables (security sweep
  * 2026-09-30, #22: recon value only, but no reason to hand it out).
+ *
+ * The public answer comes from a result at most an hour old (X26, 2026-12-14):
+ * an RLS problem shows on the monitor within the hour. Admins always get a
+ * fresh run.
  */
 import { NextResponse } from "next/server";
+import { unstable_cache } from "next/cache";
 import { getRlsHealth } from "@crucible/core";
 import { requirePlatformAdmin } from "@/lib/org-guard";
+import { rlsHealthFor, RLS_HEALTH_CACHE_SECONDS } from "@/lib/rls-health-pick";
+
+/** The public monitor's answer, recomputed at most once an hour so a 5-minute uptime check
+ * never keeps the database awake (lib/rls-health-pick.ts). A throw is never cached. */
+const cachedRlsHealth = unstable_cache(async () => getRlsHealth(), ["rls-health-v1"], {
+  revalidate: RLS_HEALTH_CACHE_SECONDS,
+});
 
 export const dynamic = "force-dynamic";
 
@@ -23,7 +35,7 @@ export async function GET() {
   const admin = await requirePlatformAdmin().catch(() => ({ ok: false as const }));
   const headers = { "Cache-Control": "no-store" };
   try {
-    const health = await getRlsHealth();
+    const health = await rlsHealthFor(admin.ok, () => getRlsHealth(), () => cachedRlsHealth());
     const status = health.ok ? 200 : 503;
     return NextResponse.json(admin.ok ? health : { ok: health.ok }, { status, headers });
   } catch {
