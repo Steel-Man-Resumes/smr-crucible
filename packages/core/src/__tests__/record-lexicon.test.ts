@@ -57,3 +57,13 @@ test("the list from before the fix is kept unchanged for older receipts", async 
   assert.match(ES_RECORD_SOURCE_BEFORE_PRESIDIO_FIX, /\|presidio\|/);
   assert.ok(new RegExp(String.raw`\b(?:${ES_RECORD_SOURCE_BEFORE_PRESIDIO_FIX})\b`, "i").test("Help Desk Technician | Presidio Inc., 2021 - 2024"));
 });
+
+test("the company word must be on the same line (review X4: LF and CRLF)", async () => {
+  for (const s of ["presidio\nBank teller", "presidio\r\nBank teller", "Presidio,\nInc.", "Served at the presidio\n  Trust officer"]) {
+    assert.equal(hasSpanishRecordWords(s), true, JSON.stringify(s));
+    assert.equal(hasSpanishFacilityWords(s), true, JSON.stringify(s));
+  }
+  const { hasSpanishFacilityWordsBeforePresidioFix } = await import("../recordLexicon");
+  assert.equal(hasSpanishFacilityWordsBeforePresidioFix("Help Desk Technician | Presidio Inc., 2019 - 2021"), true);
+  assert.equal(hasSpanishFacilityWordsBeforePresidioFix("Kitchen Worker | Stateville Correctional Center"), false);
+});

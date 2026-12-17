@@ -243,9 +243,15 @@ function boundSource(rev: ArtifactRevision, runId: string, choice: RecordChoice)
   if (resume) {
     const words = found.ownWords.trim();
     const opens = (head: string) => words === head || words.startsWith(`${head}\n\n`);
-    const standIn = recordChoiceWords(found.ownResumeText, "state").trim();
     if (!opens(resume)) return null;
-    if (standIn && opens(`${resume}\n\n${standIn}`) !== (choice === "state")) return null;
+    // A source saved before the Presidio fix carries the stand-in block built with the list as it stood then; one
+    // saved after carries today's. Under "state" the words must open with one of them; under any other choice, with
+    // neither (review X4). When the two lists agree this is the single check it always was.
+    const standIns = [...new Set([
+      recordChoiceWords(found.ownResumeText, "state").trim(),
+      recordChoiceWords(found.ownResumeText, "state", { beforePresidioFix: true }).trim(),
+    ])].filter(Boolean);
+    if (standIns.length && standIns.some((standIn) => opens(`${resume}\n\n${standIn}`)) !== (choice === "state")) return null;
   }
   return found;
 }

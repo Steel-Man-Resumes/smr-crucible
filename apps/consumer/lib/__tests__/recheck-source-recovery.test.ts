@@ -447,3 +447,47 @@ test("X3: an older receipt over a resume with a Presidio Inc. job is still recov
   const named = await heldBackOnly("facility", "facility", PRESIDIO, "facility");
   assert.deepEqual(named.evidence, writerSourceFrom({ resumeText: PRESIDIO, recordChoice: "facility" }));
 });
+
+// Review X4 (2026-12-17): an older "state" source carries the stand-in block built with the facility list of its day.
+// Here that list also named the Presidio Inc. job (California) beside the Stateville job (Illinois); today's names only
+// Illinois. The recheck accepts either block under "state" and neither under any other choice.
+const STATE_MIX = UPLOAD.replace("EDUCATION", "Help Desk Technician | Presidio Inc., San Francisco, CA | 2019 - 2021\nResolved 40 tickets a week\n\nKitchen Worker | Stateville Correctional Center, Joliet, IL | 2014 - 2017\nCooked for 900 people a day\n\nEDUCATION");
+
+const savedWith = async (label: "state" | "facility", words: ReturnType<typeof writerSourceFrom>, receiptChoice?: "state" | "facility") => {
+  const { saveFinishRevision } = await import("../revision-save");
+  const f = fakeRevisionStore(UID, [{ id: FORGE, artifact_type: "resume", target_context: { source: "forge" }, content: resumeTextToDocument(PAGE) as never }]);
+  const grounding = withRewording(BASE, "given");
+  const receipt = writerReceipt({ resume: PAGE, letter: "" }, grounding, { userId: UID, runId: "run-1", source: words, nonce: `${++nonce}`.padStart(32, "0"), now: Date.now(), ...(receiptChoice ? { choice: receiptChoice } : {}) });
+  const saved = await saveFinishRevision(UID, { resumeText: PAGE, coverLetterText: "", written: { resume: PAGE, letter: "" }, grounding, runId: "run-1", ...words, recordChoice: label, keepInsideLines: label === "facility", writerReceipt: receipt }, { source: "forge_finish" }, f.store);
+  assert.ok(saved.ok, JSON.stringify(saved));
+  const r = await recheck(f.store, { source: { recordChoice: label, keepInsideLines: label === "facility" } });
+  assert.ok(r.ok);
+  return r.evidence as { ownWords: string; ownResumeText: string };
+};
+
+test("X4: an older state source whose stand-in block was built with the list of its day is still recovered", async () => {
+  const { recordChoiceWords } = await import("../record-choice");
+  const today = recordChoiceWords(STATE_MIX, "state").trim();
+  const before = recordChoiceWords(STATE_MIX, "state", { beforePresidioFix: true }).trim();
+  assert.equal(today, "State of Illinois");
+  assert.equal(before, "State of California\nState of Illinois");
+  const fresh = writerSourceFrom({ resumeText: STATE_MIX, recordChoice: "state" });
+  const older = { ...fresh, ownWords: fresh.ownWords.replace(`\n\n${today}`, `\n\n${before}`) };
+  assert.notEqual(older.ownWords, fresh.ownWords, "the fixture really carries the older block");
+  // Older receipt (names no choice) and one that names state: both recover the older words exactly.
+  for (const receiptChoice of [undefined, "state"] as const) {
+    assert.deepEqual(await savedWith("state", older, receiptChoice), older, `older block, receipt ${receiptChoice ?? "without a choice"}`);
+  }
+  // Today's block is recovered too.
+  assert.deepEqual(await savedWith("state", fresh, "state"), fresh);
+});
+
+test("X4: a state-built source (either block) is never recovered under facility", async () => {
+  const { recordChoiceWords } = await import("../record-choice");
+  const fresh = writerSourceFrom({ resumeText: STATE_MIX, recordChoice: "state" });
+  const older = { ...fresh, ownWords: fresh.ownWords.replace(`\n\n${recordChoiceWords(STATE_MIX, "state").trim()}`, `\n\n${recordChoiceWords(STATE_MIX, "state", { beforePresidioFix: true }).trim()}`) };
+  for (const words of [fresh, older]) {
+    const ev = await savedWith("facility", words);
+    assert.notEqual(ev.ownWords, words.ownWords);
+  }
+});
