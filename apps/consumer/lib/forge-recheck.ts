@@ -228,7 +228,9 @@ function boundSource(rev: ArtifactRevision, runId: string, choice: RecordChoice)
   const issuedUnder = readReceipt(ev.writerReceipt)?.rc;
   if (issuedUnder) {
     if (issuedUnder !== choice) return null;
-  } else if (choice !== "off" && withholdRecordLines(found.ownResumeText, false).kept.trim() === resume) {
+  } else if (choice !== "off" && withholdRecordLines(found.ownResumeText, false, { beforePresidioFix: true }).kept.trim() === resume) {
+    // An older receipt was issued under the record list as it stood then, so it is read with that list (review X3:
+    // reading it with today's narrower "presidio" rule dropped a source this check used to accept).
     return null;
   }
   if (withholdRecordLines(found.ownResumeText, keepSourceRecordLines(choice)).kept.trim() !== resume) return null;

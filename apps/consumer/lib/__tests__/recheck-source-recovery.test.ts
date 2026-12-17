@@ -435,3 +435,15 @@ test("X15: the receipt a recheck signs names the choice it checked under", async
     assert.equal(readReceipt(r.receipt)?.rc, c);
   }
 });
+
+// Review X3 (2026-12-17): an older receipt (names no choice) is read with the record list it was issued under. The
+// Presidio fix narrowed "presidio"; reading this older receipt with today's list dropped a source it used to recover.
+const PRESIDIO = UPLOAD.replace("EDUCATION", "Help Desk Technician | Presidio Inc. | 2019 - 2021\nResolved 40 tickets a week\nTrained 5 new hires\n\nEDUCATION");
+
+test("X3: an older receipt over a resume with a Presidio Inc. job is still recovered under facility", async () => {
+  const old = await heldBackOnly("facility", undefined, PRESIDIO, "facility");
+  assert.deepEqual(old.evidence, writerSourceFrom({ resumeText: PRESIDIO, recordChoice: "facility" }));
+  // The control: a receipt that names the facility choice recovers it too.
+  const named = await heldBackOnly("facility", "facility", PRESIDIO, "facility");
+  assert.deepEqual(named.evidence, writerSourceFrom({ resumeText: PRESIDIO, recordChoice: "facility" }));
+});

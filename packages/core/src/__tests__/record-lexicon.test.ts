@@ -30,3 +30,30 @@ test("a place of confinement is named, an offense word alone is not", () => {
 test("English and empty input are not Spanish record words", () => {
   for (const s of ["", null, undefined, "I worked in a kitchen"]) assert.equal(hasSpanishRecordWords(s as string), false);
 });
+
+// Review X3 (2026-12-17): "presidio" is also the name of English companies. It stops counting ONLY when a company word
+// follows it and no Spanish word is on the line. Everything else still counts, so a custody place is never printed.
+test("an English company named Presidio is not a record word", () => {
+  for (const s of ["Help Desk Technician | Presidio Inc., 2021 - 2024", "Presidio, Inc.", "Presidio Trust, San Francisco", "Presidio Bank, teller", "Presidio LLC", "Presidio Corp"]) {
+    assert.equal(hasSpanishRecordWords(s), false, s);
+    assert.equal(hasSpanishFacilityWords(s), false, s);
+  }
+});
+
+test("every other presidio still counts: Spanish lines, custody phrases, bare and unclear uses", () => {
+  for (const s of [
+    "Served time at the presidio federal, 2019 - 2021", "Cocinero | kitchen duty at Presidio Estatal, 2019 - 2021",
+    "Cumplí pena de presidio capital durante cinco inviernos.", "Cocinero | Presidio | 2019 - 2021", "presidio federal",
+    "Estuve en el presidio por tres años", "Trabajé en el Presidio Inc. por dos años", "Network engineer at Presidio",
+    "Presidio, Los Angeles", "presidio",
+  ]) {
+    assert.equal(hasSpanishRecordWords(s), true, s);
+    assert.equal(hasSpanishFacilityWords(s), true, s);
+  }
+});
+
+test("the list from before the fix is kept unchanged for older receipts", async () => {
+  const { ES_RECORD_SOURCE_BEFORE_PRESIDIO_FIX } = await import("../recordLexicon");
+  assert.match(ES_RECORD_SOURCE_BEFORE_PRESIDIO_FIX, /\|presidio\|/);
+  assert.ok(new RegExp(String.raw`\b(?:${ES_RECORD_SOURCE_BEFORE_PRESIDIO_FIX})\b`, "i").test("Help Desk Technician | Presidio Inc., 2021 - 2024"));
+});
