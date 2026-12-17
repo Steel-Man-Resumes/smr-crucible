@@ -244,14 +244,17 @@ function boundSource(rev: ArtifactRevision, runId: string, choice: RecordChoice)
     const words = found.ownWords.trim();
     const opens = (head: string) => words === head || words.startsWith(`${head}\n\n`);
     if (!opens(resume)) return null;
-    // A source saved before the Presidio fix carries the stand-in block built with the list as it stood then; one
-    // saved after carries today's. Under "state" the words must open with one of them; under any other choice, with
-    // neither (review X4). When the two lists agree this is the single check it always was.
-    const standIns = [...new Set([
+    // The stand-in check, once per facility list: today's, and the one older sources were built with (review X4, X5).
+    // Under one list the rule is the one it always was: no block means no constraint; otherwise the words open with the
+    // block exactly when the choice is "state". A source passes under "state" when it passes under either list (it was
+    // built under one of them), and under any other choice only when it passes under both (no state block of either
+    // day may hide under "facility" or "off"). When the two lists agree this is the single check it always was.
+    const blocks = [
       recordChoiceWords(found.ownResumeText, "state").trim(),
       recordChoiceWords(found.ownResumeText, "state", { beforePresidioFix: true }).trim(),
-    ])].filter(Boolean);
-    if (standIns.length && standIns.some((standIn) => opens(`${resume}\n\n${standIn}`)) !== (choice === "state")) return null;
+    ];
+    const passesUnder = (block: string) => !block || opens(`${resume}\n\n${block}`) === (choice === "state");
+    if (choice === "state" ? !blocks.some(passesUnder) : !blocks.every(passesUnder)) return null;
   }
   return found;
 }

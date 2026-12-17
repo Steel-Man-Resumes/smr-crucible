@@ -491,3 +491,24 @@ test("X4: a state-built source (either block) is never recovered under facility"
     assert.notEqual(ev.ownWords, words.ownWords);
   }
 });
+
+// Review X5 (2026-12-17): a NEW state source whose only facility match under the old list was the Presidio Inc. job.
+// Today's writer saves it with no stand-in block (correct); the recheck must accept that, not demand the old block.
+const PRESIDIO_TX = UPLOAD.replace("EDUCATION", "Help Desk Technician | Presidio Inc., Austin, TX | 2019 - 2021\nResolved 40 tickets a week\n\nEDUCATION");
+
+test("X5: a new state source with only a Presidio Inc. job (no stand-in today) is recovered", async () => {
+  const { recordChoiceWords } = await import("../record-choice");
+  assert.equal(recordChoiceWords(PRESIDIO_TX, "state").trim(), "");
+  assert.equal(recordChoiceWords(PRESIDIO_TX, "state", { beforePresidioFix: true }).trim(), "State of Texas");
+  const fresh = writerSourceFrom({ resumeText: PRESIDIO_TX, recordChoice: "state" });
+  assert.doesNotMatch(fresh.ownWords, /State of Texas/);
+  for (const receiptChoice of ["state", undefined] as const) {
+    assert.deepEqual(await savedWith("state", fresh, receiptChoice), fresh, `receipt ${receiptChoice ?? "without a choice"}`);
+  }
+  // The older version of the same source (built with the old list) is recovered too.
+  const older = { ...fresh, ownWords: fresh.ownWords.replace(PRESIDIO_TX.trim(), `${PRESIDIO_TX.trim()}\n\nState of Texas`) };
+  assert.match(older.ownWords, /State of Texas/);
+  assert.deepEqual(await savedWith("state", older), older);
+  // And the older state block never passes under facility.
+  assert.notEqual((await savedWith("facility", older)).ownWords, older.ownWords);
+});
