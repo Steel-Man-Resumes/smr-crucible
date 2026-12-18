@@ -22,7 +22,7 @@
  * through recordChoiceWords, which both the page and the server derive from
  * the same source text, so receipts stay consistent.
  */
-import { hasSpanishFacilityWords } from "@crucible/core/src/recordLexicon";
+import { hasSpanishFacilityWords, hasSpanishFacilityWordsBeforePresidioFix } from "@crucible/core/src/recordLexicon";
 import { jobsIn } from "@crucible/core/src/jobResolver";
 import { hasRecordWords } from "./record-lines";
 
@@ -76,6 +76,7 @@ export function stateSubstituteIn(text: string): string | null {
 
 const linesOf = (text: string) => (text || "").replace(/\r\n?/g, "\n").split("\n");
 const namesFacility = (line: string) => FACILITY_RE.test(line) || hasSpanishFacilityWords(line);
+const namesFacilityBeforePresidioFix = (line: string) => FACILITY_RE.test(line) || hasSpanishFacilityWordsBeforePresidioFix(line);
 const namesRecord = (line: string) => namesFacility(line) || hasRecordWords(line);
 
 /**
@@ -85,12 +86,18 @@ const namesRecord = (line: string) => namesFacility(line) || hasRecordWords(line
  * person's words on both sides and the written header is never flagged as a
  * change t.ROY made.
  */
-export function recordChoiceWords(sourceText: string | undefined, choice: RecordChoice): string {
+export function recordChoiceWords(
+  sourceText: string | undefined,
+  choice: RecordChoice,
+  opts: { beforePresidioFix?: boolean } = {},
+): string {
   if (choice !== "state" || !sourceText) return "";
   const lines = linesOf(sourceText);
   const out = new Set<string>();
+  // An older saved source was built with the facility list as it stood then (review X4); only the recheck asks for it.
+  const names = opts.beforePresidioFix ? namesFacilityBeforePresidioFix : namesFacility;
   lines.forEach((line, i) => {
-    if (!namesFacility(line)) return;
+    if (!names(line)) return;
     const near = [lines[i - 1] ?? "", line, lines[i + 1] ?? "", lines[i + 2] ?? ""].join(" ");
     out.add(stateSubstituteIn(near) ?? GENERIC_SUBSTITUTE);
   });
