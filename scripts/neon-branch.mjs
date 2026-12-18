@@ -60,6 +60,10 @@ async function api(path, init = {}) {
   return text ? JSON.parse(text) : {};
 }
 
+// Neon lists 10 projects per page unless asked for more (max 400). With more
+// than 10 projects the one we need can fall off the first page.
+const PAGE = 400;
+
 /**
  * Organization-scoped API keys must name an org on /projects; personal keys
  * must not. Discover it rather than making someone paste an id from a settings
@@ -67,7 +71,7 @@ async function api(path, init = {}) {
  */
 async function listProjects() {
   try {
-    const { projects } = await api("/projects");
+    const { projects } = await api(`/projects?limit=${PAGE}`);
     if (projects?.length) return projects;
   } catch (err) {
     if (!/org_id is required/i.test(String(err))) throw err;
@@ -76,7 +80,7 @@ async function listProjects() {
     (await api("/users/me/organizations").catch(() => null))?.organizations ?? [];
   const all = [];
   for (const org of orgs) {
-    const { projects } = await api(`/projects?org_id=${encodeURIComponent(org.id)}`);
+    const { projects } = await api(`/projects?org_id=${encodeURIComponent(org.id)}&limit=${PAGE}`);
     all.push(...(projects ?? []));
   }
   if (!all.length) throw new Error("no projects visible to this API key");
