@@ -45,10 +45,10 @@ export function withholdRecordLines(
   text: string | undefined,
   keep: boolean,
   opts: { beforePresidioFix?: boolean } = {},
-): { kept: string; withheld: string[] } {
+): { kept: string; withheld: string[]; heldEntries: number } {
   const lineRe = opts.beforePresidioFix ? RECORD_LINE_RE_BEFORE_PRESIDIO_FIX : RECORD_LINE_RE;
   const src = (text || "").replace(/\n{3,}/g, "\n\n").trim();
-  if (keep || !src) return { kept: src, withheld: [] };
+  if (keep || !src) return { kept: src, withheld: [], heldEntries: 0 };
 
   // Group lines into entries: a blank line or a dated header starts a new one.
   const lines = src.split("\n");
@@ -67,11 +67,14 @@ export function withholdRecordLines(
 
   const withheld: string[] = [];
   const keptLines: string[] = [];
+  // Whole entries held back (a dated header with a record word), counted before labels are deduplicated or capped.
+  let heldEntries = 0;
   for (const entry of entries) {
     const head = entry[0];
     if (head && ENTRY_HEADER_RE.test(head) && hasRecordWordsWith(lineRe, head)) {
       const rest = entry.length - 1;
       withheld.push(rest > 0 ? `${head.trim()} (and the ${rest} ${rest === 1 ? "line" : "lines"} under it)` : head.trim());
+      heldEntries += 1;
       continue;
     }
     for (const line of entry) {
@@ -89,5 +92,5 @@ export function withholdRecordLines(
     }
   }
   const kept = keptLines.join("\n").replace(/\n{3,}/g, "\n\n").trim();
-  return { kept, withheld: [...new Set(withheld)].slice(0, 20).map((w) => w.slice(0, 200)) };
+  return { kept, withheld: [...new Set(withheld)].slice(0, 20).map((w) => w.slice(0, 200)), heldEntries };
 }

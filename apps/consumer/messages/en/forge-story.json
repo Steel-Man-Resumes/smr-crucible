@@ -112,7 +112,10 @@
       "unchanged": "That's the same as before. Change it, or save the page as it is."
     },
     "addPreferences": "Add job preferences too",
-    "editor": "Fix lines yourself first, in the editor"
+    "editor": "Fix lines yourself first, in the editor",
+    "heldNote": "One of your jobs may be one you'd rather leave off. You'll choose how it shows on the next screens.",
+    "heldContinue": "Continue",
+    "heldBack": "Back"
   },
   "quick": {
     "promptName": "Start with the name you want on the page.",

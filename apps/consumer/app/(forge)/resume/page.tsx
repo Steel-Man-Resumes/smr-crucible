@@ -13,6 +13,7 @@
 import { useState, useRef, useCallback, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { useTranslations, useLocale } from "next-intl";
+import { editorDecision, placeContactBlock, REPLACED_INPUT_CLEAR } from "@/lib/record-editor-gate";
 import { useForgeSession } from "@/lib/forge-context";
 import { DEMO_SESSION } from "@/lib/demo-data";
 import { getOpusMessage } from "@/lib/opus-messages";
@@ -147,7 +148,9 @@ export default function ResumeIntakePage() {
   useEffect(() => {
     if (typeof window === "undefined") return;
     const entry = new URLSearchParams(window.location.search).get("entry");
-    if (entry === "upload" || entry === "quick") setActivePath(entry);
+    // A reload of a run whose text already skipped the editor keeps the saved page (its text is saved).
+    const accepted = !!session.editorSkippedRun && session.editorSkippedRun === String(session.startedAt ?? "");
+    if ((entry === "upload" || entry === "quick") && !accepted) setActivePath(entry);
   }, []);
   const [uploading, setUploading] = useState(false);
   const [uploadError, setUploadError] = useState<string | null>(null);
@@ -161,6 +164,11 @@ export default function ResumeIntakePage() {
   // Phase 7: once ingest yields material, drop the user into the structured
   // base-resume builder (the Build stage) instead of routing straight on.
   const [builderDoc, setBuilderDoc] = useState<ResumeDocument | null>(null);
+  // F13 stopgap: the text that skipped the editor because a job would be held back (card shown, Continue pending).
+  const [heldText, setHeldText] = useState<string | null>(null);
+  // Upload: which contact fields the file lacked. They stay on screen while the person types (X32-3).
+  const [phoneMissing, setPhoneMissing] = useState(false);
+  const [emailMissing, setEmailMissing] = useState(false);
   // A saved resume is confirmed, not asked for again. "Use a different one"
   // opens the chooser without erasing the saved one until a new one lands.
   const [replacing, setReplacing] = useState(false);
@@ -268,11 +276,14 @@ export default function ResumeIntakePage() {
           originalResumeText: data.resumeText,
           resumeFileName: file.name,
           resumeMethod: "upload",
+          ...REPLACED_INPUT_CLEAR,
         });
 
         setParsedName(data.profile?.full_name || null);
         setParsedEmail(data.profile?.email || "");
         setParsedPhone(data.profile?.phone || "");
+        setPhoneMissing(!data.profile?.phone);
+        setEmailMissing(!data.profile?.email);
         setParsedProfile(data.profile || null);
         setUploadSuccess(true);
         setPickAgain(false);
@@ -311,8 +322,19 @@ export default function ResumeIntakePage() {
     (
       text: string,
       seed?: { name?: string; email?: string; phone?: string },
-      profile?: any
+      profile?: any,
+      typedContact?: string[]
     ) => {
+      // F13 stopgap: when "leave it off the page" would hold a job back, the editor is not opened (its parsers can
+      // drop the facility line and move that job's duties under another one). The person's text continues as given,
+      // with any contact they just typed added above the work history.
+      if (editorDecision(text) === "continue") {
+        // The accepted source is saved at once (with a contact the person just typed), so Back or a reload keeps it.
+        const accepted = placeContactBlock(text, typedContact ?? [], seed?.name);
+        updateSession({ resumeText: accepted, ...REPLACED_INPUT_CLEAR, editorSkippedRun: String(session.startedAt ?? ""), lastPageVisited: "resume" });
+        setHeldText(accepted);
+        return;
+      }
       const hasStructuredProfile =
         profile &&
         ((Array.isArray(profile.work_history) && profile.work_history.length) ||
@@ -325,7 +347,7 @@ export default function ResumeIntakePage() {
           : parseTextToResume(text, seed)
       );
     },
-    []
+    [updateSession, session.startedAt]
   );
 
   // Phase 6 (Q1): opening a saved resume for the writer.
@@ -338,6 +360,32 @@ export default function ResumeIntakePage() {
         onBack={() => router.push("/dashboard/vault")}
       >
         <div data-testid="rebuild-status" data-state={rebuild.error ? "error" : "loading"} />
+      </FlowPage>
+    );
+  }
+
+  // F13 stopgap: a job would be held back, so the editor is skipped; one note, then on.
+  if (heldText !== null) {
+    return (
+      <FlowPage
+        title={t("held.title")}
+        subtitle={t("held.note")}
+        actionLabel={t("held.continue")}
+        onAction={() => {
+          setHeldText(null);
+          setUploadSuccess(false);
+          continueWith({ lastPageVisited: "resume" });
+        }}
+        showBack
+        onBack={() => {
+          // Back shows the saved page with the accepted text, not an empty paste box or the guided intro.
+          setHeldText(null);
+          setUploadSuccess(false);
+          setActivePath(null);
+          setReplacing(false);
+        }}
+      >
+        <div data-testid="held-skip-editor" />
       </FlowPage>
     );
   }
@@ -496,7 +544,9 @@ export default function ResumeIntakePage() {
           email: parsedEmail || undefined,
           phone: parsedPhone || undefined,
         },
-        mergedProfile
+        mergedProfile,
+        // Only what the person typed into a field the file lacked (never a parsed value).
+        [phoneMissing ? parsedPhone : "", emailMissing ? parsedEmail : ""]
       );
     };
 
@@ -563,7 +613,7 @@ export default function ResumeIntakePage() {
         </div>
 
         {/* Optional contact info -- only show fields that are missing */}
-        {(!parsedEmail || !parsedPhone) && (
+        {(phoneMissing || emailMissing) && (
           <div className="bg-t-panel p-5 border border-t-line">
             <p className="text-sm font-medium text-t-white mb-1">
               {t("read.missingTitle")}
@@ -572,7 +622,7 @@ export default function ResumeIntakePage() {
               {t("read.missingNote")}
             </p>
             <div className="space-y-3">
-              {!parsedPhone && (
+              {phoneMissing && (
                 <div>
                   <label className="text-xs font-medium text-t-phos-dim block mb-1">
                     {t("read.phone")}
@@ -586,7 +636,7 @@ export default function ResumeIntakePage() {
                   />
                 </div>
               )}
-              {!parsedEmail && (
+              {emailMissing && (
                 <div>
                   <label className="text-xs font-medium text-t-phos-dim block mb-1">
                     {t("read.email")}
@@ -638,7 +688,7 @@ export default function ResumeIntakePage() {
             </p>
           </div>
         )}
-        {session.resumeDoc && (
+        {session.resumeDoc && editorDecision(session.resumeText) === "editor" && (
           <button
             type="button"
             onClick={() => setBuilderDoc(session.resumeDoc!)}
@@ -1107,6 +1157,7 @@ function GuidedBuilder({
           resumeText: text,
           resumeMethod: "guided",
           lastPageVisited: "resume",
+          ...REPLACED_INPUT_CLEAR,
         });
         onComplete(text);
         break;
@@ -1604,6 +1655,7 @@ function PasteResume({
       originalResumeText: finalText,
       resumeMethod: "paste",
       lastPageVisited: "resume",
+      ...REPLACED_INPUT_CLEAR,
     });
     setParsing(false);
     onComplete(finalText, seed, profile);

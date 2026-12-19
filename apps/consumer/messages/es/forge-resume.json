@@ -116,6 +116,11 @@
       "docsNote": "Gratis con una cuenta de Google.",
       "indeedName": "Creador de currículums de Indeed",
       "indeedNote": "Paso a paso. Se guarda en tu perfil de Indeed."
+    },
+    "held": {
+      "title": "Tus trabajos, tal como los escribiste",
+      "note": "Uno de tus trabajos puede ser uno que prefieras dejar fuera. En las siguientes pantallas eliges cómo se muestra.",
+      "continue": "Continuar"
     }
   },
   "guided": {
