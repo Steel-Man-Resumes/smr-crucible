@@ -357,8 +357,14 @@ test("harness: the mint check alone catches the invented number and misses the r
 
 test("adapter: missing token counts stay unknown and cached input is separated", async () => {
   for (const usage of [undefined, { prompt_tokens: 900, completion_tokens: 12, prompt_tokens_details: { cached_tokens: 300 } }]) {
-    const p = openAICompatibleProvider({ baseUrl: "https://checker.example.test/v1", model: "gpt-4o-mini", apiKey: "fixture",
-      fetchImpl: (async () => new Response(JSON.stringify({ choices: [{ message: { content: '{"findings":[]}' } }], usage }))) as typeof fetch });
+    const p = openAICompatibleProvider({ baseUrl: "https://checker.example.test/v1", model: "gpt-6-luna", apiKey: "fixture",
+      fetchImpl: async (_url, init) => {
+        const body = JSON.parse(String(init?.body));
+        assert.equal(body.reasoning_effort, "none");
+        assert.ok(body.max_completion_tokens > 0);
+        assert.equal("max_tokens" in body, false);
+        return new Response(JSON.stringify({ choices: [{ message: { content: '{"findings":[]}' } }], usage }));
+      } });
     const result = await runSecondCheck({ resumeText: CLEAN, sourceText: SOURCE }, p);
     assert.equal(result.status, "ran");
     assert.ok(result.usage);

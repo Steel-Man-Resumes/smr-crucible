@@ -89,10 +89,23 @@ export function anthropicReplyText(data: unknown): string {
  */
 export const MODEL_TROY = "claude-sonnet-5-5";
 
+export const OPENAI_LITE = "gpt-6-luna";
+
+/** Chat Completions defaults to medium reasoning on Luna. Keep the answer budget for visible text. */
+export function openAIChatParams(model: string, limit: number) {
+  return {
+    model,
+    max_completion_tokens: limit,
+    ...(model === OPENAI_LITE || model.startsWith(OPENAI_LITE + "-")
+      ? { reasoning_effort: "none" as const }
+      : { temperature: 0 }),
+  };
+}
+
 /** OpenAI resilience fallbacks (Anthropic-primary failover doctrine, 2026-06-07). */
-export const FALLBACK_DEEP = "gpt-4o";
-export const FALLBACK_CHAT = "gpt-4o";
-export const FALLBACK_FAST = "gpt-4o-mini";
+export const FALLBACK_DEEP = OPENAI_LITE;
+export const FALLBACK_CHAT = OPENAI_LITE;
+export const FALLBACK_FAST = OPENAI_LITE;
 
 export type ModelTier = "deep" | "chat" | "fast";
 

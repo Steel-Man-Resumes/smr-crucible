@@ -3,7 +3,7 @@
  *
  * Troy's locked decision (2026-06-07): coaching/generation quality comes from
  * Anthropic, with OpenAI as a resilience fallback (the same failover doctrine
- * used across t.ROY). Default model: MODEL_CHAT (Sonnet 5.5). Fallback: gpt-4o.
+ * used across t.ROY). Default model: MODEL_CHAT (Sonnet 5.5). Fallback: GPT-6 Luna.
  *
  * The single switch point for all 8 consumer AI routes -- callers use callAI()
  * unchanged. A caller may pass an explicit `model` (e.g. MODEL_DEEP for the
@@ -17,7 +17,7 @@
  */
 
 import { currentAiOperation } from './ai-operation-context';
-import { MODEL_CHAT, FALLBACK_CHAT, anthropicCallParams, anthropicReplyText } from "./ai/models";
+import { MODEL_CHAT, FALLBACK_CHAT, openAIChatParams, anthropicCallParams, anthropicReplyText } from "./ai/models";
 import { recordTokenUsage, type AiCallMeta } from "./ai-usage-log";
 
 export const AI_PROVIDER = "anthropic";
@@ -133,8 +133,7 @@ async function callOpenAI(
       Authorization: `Bearer ${apiKey}`,
     },
     body: JSON.stringify({
-      model: AI_FALLBACK_MODEL,
-      max_tokens: maxTokens,
+      ...openAIChatParams(AI_FALLBACK_MODEL, maxTokens),
       messages: allMessages,
     }),
     signal,
