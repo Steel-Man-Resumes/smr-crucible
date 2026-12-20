@@ -134,7 +134,13 @@ const branch = existing
       method: "POST",
       body: JSON.stringify({
         branch: { name },
-        endpoints: [{ type: "read_write" }],
+        // Keep temporary test computes bounded even if project defaults change.
+        endpoints: [{
+          type: "read_write",
+          autoscaling_limit_min_cu: 0.25,
+          autoscaling_limit_max_cu: 1,
+          suspend_timeout_seconds: 300,
+        }],
       }),
     })).branch;
 
