@@ -8,6 +8,7 @@ import { readFileSync, readdirSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
 import {
   MODEL_DEEP, MODEL_CHAT, MODEL_FAST, MODEL_TROY, modelForTier,
+  FALLBACK_FAST, FALLBACK_CHAT, FALLBACK_DEEP,
   isCurrentClaude, anthropicCallParams, anthropicReplyText,
 } from "../ai/models";
 import { measureCost } from "../ai-usage-log";
@@ -29,6 +30,13 @@ test("every tier is a current-generation model, and each one has a verified pric
   assert.equal(measureCost(MODEL_CHAT, { inputTokens: 1_000_000, outputTokens: 1_000_000 }).costUsd, 12);
 });
 
+test("Luna fallbacks and the long-context threshold include cached prompt tokens", () => {
+  for (const id of [FALLBACK_FAST, FALLBACK_CHAT, FALLBACK_DEEP]) assert.equal(id, "gpt-6-luna");
+  const usage = { inputTokens: 270_000, cacheReadInputTokens: 2_000, outputTokens: 1000 };
+  assert.equal(measureCost(FALLBACK_CHAT, usage).costUsd, .02752);
+  assert.equal(measureCost(FALLBACK_CHAT, { ...usage, cacheReadInputTokens: 3000 }).costUsd, .05481);
+});
+
 test("a 5.x model gets room to think, low effort, and no temperature", () => {
   for (const model of [MODEL_DEEP, MODEL_CHAT, MODEL_FAST]) {
     const p = anthropicCallParams(model, 160, 0.2) as Record<string, unknown>;
@@ -43,7 +51,7 @@ test("a 5.x model gets room to think, low effort, and no temperature", () => {
 test("an older model id is sent exactly as before, temperature included", () => {
   assert.deepEqual(anthropicCallParams("claude-haiku-4-5", 4000, 0.2), { model: "claude-haiku-4-5", max_tokens: 4000, temperature: 0.2 });
   assert.deepEqual(anthropicCallParams("claude-opus-4-8", 300), { model: "claude-opus-4-8", max_tokens: 300 });
-  for (const id of ["claude-opus-4-8", "claude-sonnet-4-6", "claude-haiku-4-5", "gpt-4o", ""]) assert.equal(isCurrentClaude(id), false, id);
+  for (const id of ["claude-opus-4-8", "claude-sonnet-4-6", "claude-haiku-4-5", "gpt-6-luna", ""]) assert.equal(isCurrentClaude(id), false, id);
 });
 
 test("the reply is every text block, wherever the thinking block sits", () => {
@@ -72,7 +80,7 @@ async function withStub<T>(replies: Array<{ status?: number; body: unknown }>, r
   }
 }
 const claude = (text: string) => ({ body: { model: "x", content: [{ type: "thinking", thinking: "", signature: "s" }, { type: "text", text }], stop_reason: "end_turn", usage: { input_tokens: 5, output_tokens: 9 } } });
-const openai = (text: string) => ({ body: { model: "gpt-4o", choices: [{ message: { content: text } }], usage: { prompt_tokens: 5, completion_tokens: 9 } } });
+const openai = (text: string) => ({ body: { model: "gpt-6-luna", choices: [{ message: { content: text } }], usage: { prompt_tokens: 5, completion_tokens: 9 } } });
 
 test("callAI on each tier: the request a 5.x model accepts, and the words read past a thinking block", async () => {
   const { callAIWithProvider } = await import("../ai-call");
@@ -97,6 +105,10 @@ test("a decline (stop_reason refusal) is answered by the backup, never returned 
     assert.equal(out.text, "Backup line.");
     assert.equal(out.provider, "openai");
     assert.equal(sent.length, 2);
+    assert.equal(sent[1].body.model, "gpt-6-luna");
+    assert.equal(sent[1].body.reasoning_effort, "none");
+    assert.equal(sent[1].body.max_completion_tokens, 300);
+    assert.equal("max_tokens" in sent[1].body, false);
   });
 });
 

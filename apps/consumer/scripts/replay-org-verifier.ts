@@ -3,6 +3,7 @@
  * Input: [{id, text, facts: OrgFacts, userSaid?, baselinePrompt?}].
  * Keep fixtures/output outside this public repo. No env files or database reads.
  */
+import { OPENAI_LITE } from '../lib/ai/models';
 import { readFile } from 'node:fs/promises';
 import { buildOrgVerificationPrompt, filterRecordRepetitionFlags, type OrgFacts } from '../lib/org-output-verify';
 import { runOrgVerificationCall } from '../lib/org-verification-call';
@@ -19,9 +20,10 @@ async function main() {
     if (typeof c.id !== 'string' || typeof c.text !== 'string' || !c.facts) throw new Error('Invalid case.');
     const prompt = buildOrgVerificationPrompt(c.text, c.facts, c.userSaid);
     const variants = [
-      ...(c.baselinePrompt ? [{name:'baseline', model:'gpt-4.1-mini', prompt:c.baselinePrompt}] : []),
-      {name:'prompt-only', model:'gpt-4.1-mini', prompt},
-      {name:'prompt-and-model', model:'gpt-4.1', prompt},
+      ...(c.baselinePrompt ? [{name:'baseline', model:OPENAI_LITE, prompt:c.baselinePrompt}] : []),
+      {name:'prompt-only', model:OPENAI_LITE, prompt},
+      ...(process.env.ORG_VERIFY_MODEL && process.env.ORG_VERIFY_MODEL !== OPENAI_LITE
+        ? [{name:'prompt-and-model', model:process.env.ORG_VERIFY_MODEL, prompt}] : []),
     ];
     for (const v of variants) {
       const started = Date.now();

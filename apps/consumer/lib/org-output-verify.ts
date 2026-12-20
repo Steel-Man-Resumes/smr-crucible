@@ -1,3 +1,4 @@
+import { OPENAI_LITE } from "./ai/models";
 import { evidenceRefs, type StaffToolEvidence } from "./staff-tool-evidence";
 import { quietSpan } from "@crucible/core/src/orgStaffPerformanceShared";
 import { STAFF_PAGE_WORDS } from "./staff-pages";
@@ -923,8 +924,8 @@ export async function checkOrgClaimsWithModel(
   if (!key) return null;
   const prompt = buildOrgVerificationPrompt(text, facts, userSaid);
 
-  // Lite model by default (Troy 11/01, DECISIONS.md): gpt-4.1 only through ORG_VERIFY_MODEL after a measured, dramatic gain.
-  const model = process.env.ORG_VERIFY_MODEL || "gpt-4.1-mini";
+  // Lite model by default (Troy 11/01, DECISIONS.md): a larger model only through ORG_VERIFY_MODEL after a measured, dramatic gain.
+  const model = process.env.ORG_VERIFY_MODEL || OPENAI_LITE;
   const { runOrgVerificationCall } = await import("./org-verification-call");
   const problems = await runOrgVerificationCall(model, prompt, key, {
     fetch,

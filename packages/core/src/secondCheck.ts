@@ -90,8 +90,9 @@ export function openAICompatibleProvider(cfg: OpenAICompatibleConfig): SecondChe
         },
         body: JSON.stringify({
           model: cfg.model,
-          temperature: 0,
-          max_tokens: opts.maxOutputTokens,
+          ...(cfg.model === "gpt-6-luna" || cfg.model.startsWith("gpt-6-luna-")
+            ? { reasoning_effort: "none", max_completion_tokens: opts.maxOutputTokens }
+            : { temperature: 0, max_tokens: opts.maxOutputTokens }),
           response_format: { type: "json_object" },
           messages: [
             { role: "system", content: prompt.system },
