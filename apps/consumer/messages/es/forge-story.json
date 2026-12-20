@@ -112,7 +112,10 @@
       "unchanged": "Es igual que antes. Cámbialo, o guarda la página como está."
     },
     "addPreferences": "Agregar también tus preferencias de trabajo",
-    "editor": "Corrige tú las líneas primero, en el editor"
+    "editor": "Corrige tú las líneas primero, en el editor",
+    "heldNote": "Uno de tus trabajos puede ser uno que prefieras dejar fuera. En las siguientes pantallas eliges cómo se muestra.",
+    "heldContinue": "Continuar",
+    "heldBack": "Atrás"
   },
   "quick": {
     "promptName": "Empieza con el nombre que quieres en la página.",

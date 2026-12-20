@@ -9,6 +9,7 @@
  *    instead of their own routes. The outside free-builder detour is gone.
  */
 
+import { REPLACED_INPUT_CLEAR } from "@/lib/record-editor-gate";
 import { useState } from "react";
 import { useTranslations } from "next-intl";
 import { useForgeSession } from "@/lib/forge-context";
@@ -38,7 +39,7 @@ export function PasteInline({ onDone }: { onDone: (text: string) => void }) {
     } catch {
       // the raw text stands
     }
-    updateSession({ resumeText: finalText, originalResumeText: finalText, resumeMethod: "paste", lastPageVisited: "resume" });
+    updateSession({ resumeText: finalText, originalResumeText: finalText, resumeMethod: "paste", lastPageVisited: "resume", ...REPLACED_INPUT_CLEAR });
     setReading(false);
     onDone(finalText);
   }

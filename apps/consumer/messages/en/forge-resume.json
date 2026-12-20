@@ -116,6 +116,11 @@
       "docsNote": "Free with a Google account.",
       "indeedName": "Indeed Resume Builder",
       "indeedNote": "Step by step. Saves to your Indeed profile."
+    },
+    "held": {
+      "title": "Your jobs, as you wrote them",
+      "note": "One of your jobs may be one you'd rather leave off. You'll choose how it shows on the next screens.",
+      "continue": "Continue"
     }
   },
   "guided": {

@@ -9,6 +9,7 @@
  * account. Account creation no longer carries a run (security review 3a r1, H1).
  */
 
+import { baseResumeSource, isStructuredResumeDoc } from "./record-editor-gate";
 import {
   saveForgeSession,
   createArtifact,
@@ -23,16 +24,6 @@ import { finishPayloadFromRun } from "@/lib/finish-payload";
 import { coreStore, pickForgeArtifact, saveFinishRevision, type SavedRevisionSummary } from "@/lib/revision-save";
 import { withRevisionMarker } from "@/lib/revision-marker";
 
-/** Did the user build a structured base resume in the Forge (Phase 7)? */
-function isStructuredResumeDoc(d: any): boolean {
-  return (
-    !!d &&
-    typeof d === "object" &&
-    (d.formatVersion === 2 || d.formatVersion === 3) &&
-    typeof d.contact === "object" &&
-    Array.isArray(d.experience)
-  );
-}
 
 /** What the save did with the finished resume, if the run had one. */
 export interface PersistResult {
@@ -47,14 +38,37 @@ export interface PersistResult {
 /** A save of the finished state that failed for a reason worth retrying. */
 export class RevisionSaveError extends Error {}
 
+/** The store calls the import makes. Production uses the real ones; tests pass doubles (no database). */
+export interface PersistDeps {
+  saveForgeSession: typeof saveForgeSession;
+  listArtifacts: typeof listArtifacts;
+  createArtifact: typeof createArtifact;
+  updateArtifact: typeof updateArtifact;
+  getLatestRevision: (userId: string, artifactId: string) => Promise<unknown>;
+  placeInFirstLane: typeof placeInFirstLane;
+  saveFinishRevision: typeof saveFinishRevision;
+  coreStore: typeof coreStore;
+}
+
 export async function persistForgeSession(
   userId: string,
   body: Record<string, any>,
-  opts: { cookieHash?: string | null } = {}
+  opts: { cookieHash?: string | null; deps?: Partial<PersistDeps> } = {}
 ): Promise<PersistResult> {
+  const d: PersistDeps = {
+    saveForgeSession,
+    listArtifacts,
+    createArtifact,
+    updateArtifact,
+    getLatestRevision: async (u, a) => (await import("@crucible/core")).getLatestRevision(u, a),
+    placeInFirstLane,
+    saveFinishRevision,
+    coreStore,
+    ...opts.deps,
+  };
   const sessionId = body.startedAt || new Date().toISOString();
 
-  await saveForgeSession(userId, sessionId, {
+  await d.saveForgeSession(userId, sessionId, {
     readinessStage: body.readinessStage,
     resumeText: body.resumeText,
     resumeMethod: body.resumeMethod,
@@ -74,26 +88,27 @@ export async function persistForgeSession(
   // exact structured doc the user built in the Forge (Phase 7) -- it preserves
   // their edits and the bullet-workshop evidence -- and fall back to re-deriving
   // from resumeText + forgeOutput for legacy sessions.
-  if (body.forgeOutput || isStructuredResumeDoc(body.resumeDoc)) {
+  const baseSource = baseResumeSource(body);
+  if (baseSource !== "none") {
     try {
-      const resumeContent = isStructuredResumeDoc(body.resumeDoc)
+      const resumeContent = baseSource === "doc"
         ? body.resumeDoc
         : buildForgeResumeContent({
             resumeText: body.resumeText,
             forgeOutput: body.forgeOutput,
           });
 
-      const existing = await listArtifacts(userId, { type: "resume", examples: "hide" });
+      const existing = await d.listArtifacts(userId, { type: "resume", examples: "hide" });
       // The original Forge resume (a fork copies the "forge" tag; the original wins).
       const forgeResume = pickForgeArtifact(existing);
 
       // Phase 5 R1 (review A1): once the Forge resume has a saved revision,
       // that revision is the finished document. Never rebuild the account's
       // copy from the run's earlier inputs over it (a cut skill would come back).
-      const { getLatestRevision } = await import("@crucible/core");
       // No catch (review L2): a read error is NOT "no revision". It fails this
       // save (the outer catch logs it and the Forge save still stands), and the
       // run's earlier inputs never overwrite a finished resume on a guess.
+      const getLatestRevision = d.getLatestRevision;
       const hasRevision = forgeResume ? !!(await getLatestRevision(userId, forgeResume.id)) : false;
       if (forgeResume && hasRevision) {
         // The revision save below keeps the content in step with the finished text.
@@ -103,7 +118,7 @@ export async function persistForgeSession(
         // than overwrite an approved document (Phase 0.1).
         // Marked "derived": the server built it from the run (review M2), so a
         // later finish save may replace it without keeping it as a revision.
-        const result = await updateArtifact(
+        const result = await d.updateArtifact(
           forgeResume.id,
           userId,
           withRevisionMarker(resumeContent as unknown as Record<string, unknown>, "", { kind: "derived" }),
@@ -115,7 +130,7 @@ export async function persistForgeSession(
           );
         }
       } else {
-        const created = await createArtifact(
+        const created = await d.createArtifact(
           userId,
           "resume",
           {
@@ -134,7 +149,7 @@ export async function persistForgeSession(
         // A sample or test resume (reserved fictional contact details) never
         // names the person's first lane.
         if (!looksLikeExampleResume(resumeContent)) {
-          await placeInFirstLane(userId, created?.id, firstLaneTarget(resumeContent, body));
+          await d.placeInFirstLane(userId, created?.id, firstLaneTarget(resumeContent, body));
         }
       }
     } catch (artErr: any) {
@@ -157,7 +172,7 @@ export async function persistForgeSession(
   // draft, and the finish page saves its own version when it opens signed in.
   if (typeof (finish as Record<string, unknown>).writerReceipt !== "string" || !(finish as Record<string, unknown>).writerReceipt) return { revision: null, revisionProblem: "no receipt" };
   const laneTarget = firstLaneTarget({}, body);
-  const saved = await saveFinishRevision(userId, finish, { source: "forge_import", laneTarget, cookieHash: opts.cookieHash ?? null }, await coreStore({ laneId: finish.laneId }));
+  const saved = await d.saveFinishRevision(userId, finish, { source: "forge_import", laneTarget, cookieHash: opts.cookieHash ?? null }, await d.coreStore({ laneId: finish.laneId }));
   if (saved.ok) return { revision: saved.revision, ...(saved.usedRunReceipt ? { usedRunReceipt: true } : {}) };
   // Not valid as sent: the rest of the run is saved; say so, never pretend.
   // Before 081 is applied (503 not_ready) the run still saves as it always did.
