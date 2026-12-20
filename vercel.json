@@ -1,5 +1,5 @@
 {
-  "git": { "deploymentEnabled": { "codex/gpt4-sunset-luna": false } },
+  "git": { "deploymentEnabled": { "codex/gpt4-sunset-luna": false, "codex/guard-final-repeats": false } },
   "buildCommand": "npm run build -w packages/core && cd apps/consumer && npx next build",
   "outputDirectory": "apps/consumer/.next",
   "framework": "nextjs",
