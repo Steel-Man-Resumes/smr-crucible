@@ -50,7 +50,7 @@ function getOpenAI(): OpenAI {
 }
 
 const CLAUDE_MODEL = 'claude-sonnet-4-20250514';
-const GPT_MODEL = 'gpt-4o-mini';
+const GPT_MODEL = 'gpt-6-luna';
 
 // --- Enrichment context helper ---
 
@@ -265,7 +265,7 @@ async function parseProfileStep(
       { role: 'system', content: 'You are a precise resume parser. Return only valid JSON, no explanations.' },
       { role: 'user', content: `${PARSE_PROMPT}\n\n${extractedText}` },
     ],
-    temperature: 0.1,
+    reasoning_effort: 'none',
     response_format: { type: 'json_object' },
   });
 
@@ -383,7 +383,7 @@ Return:
 
 Be honest about gaps and barriers visible in the work history. Return ONLY valid JSON.` },
     ],
-    temperature: 0.2,
+    reasoning_effort: 'none',
     response_format: { type: 'json_object' },
   });
 

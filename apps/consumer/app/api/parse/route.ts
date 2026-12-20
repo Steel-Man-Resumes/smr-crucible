@@ -2,12 +2,13 @@
  * Resume Parse API Route
  *
  * Accepts file upload, extracts text (PDF/DOCX/image/OCR),
- * then parses structured profile data using GPT-4o-mini.
+ * then parses structured profile data using GPT-6 Luna.
  *
  * Ported from smr-forge/app/api/parse/route.ts
  */
 
 import { NextResponse } from "next/server";
+import { OPENAI_LITE, openAIChatParams } from "@/lib/ai/models";
 import { auth } from "@/auth";
 import { forgeUserId } from "@/lib/session-policy";
 import { extractTextFromBuffer } from "@/lib/text-extraction";
@@ -120,7 +121,7 @@ async function handlePost(request: Request) {
       .replace(/\n{4,}/g, "\n\n\n")
       .trim();
 
-    // Parse structured profile using GPT-4o-mini
+    // Parse structured profile using GPT-6 Luna
     const parsedProfile = (await parseWithAI(cleanedText, userId)) as Record<string, any>;
 
     // Deterministic contact preservation (F5): the parser must not "normalize"
@@ -194,7 +195,7 @@ async function parseWithAI(
       Authorization: `Bearer ${apiKey}`,
     },
     body: JSON.stringify({
-      model: "gpt-4o-mini",
+      ...openAIChatParams(OPENAI_LITE, 2000),
       response_format: { type: "json_object" },
       messages: [
         {
@@ -230,8 +231,6 @@ RULES (this feeds a real resume, so a dropped or altered field is a failure):
           content: sliceWithWarn(text, RESUME_SOURCE_MAX, "parse.text"), // Limit input size (observable)
         },
       ],
-      max_tokens: 2000,
-      temperature: 0,
     }),
   }).catch((err: any) => {
     // Timeout (AbortSignal) or network failure: same fallback as a non-200.
@@ -239,7 +238,7 @@ RULES (this feeds a real resume, so a dropped or altered field is a failure):
     return null;
   });
 
-  const failedUsage = () => recordTokenUsage("openai", "gpt-4o-mini", { inputTokens: 0, outputTokens: 0 }, { userId, endpoint: "parse", usageMissing: true, outcome: "failed" });
+  const failedUsage = () => recordTokenUsage("openai", OPENAI_LITE, { inputTokens: 0, outputTokens: 0 }, { userId, endpoint: "parse", usageMissing: true, outcome: "failed" });
   if (!response) { await failedUsage(); return { raw_text: text }; }
 
   if (!response.ok) {
@@ -258,7 +257,7 @@ RULES (this feeds a real resume, so a dropped or altered field is a failure):
   {
     await recordTokenUsage(
       "openai",
-      data.model || "gpt-4o-mini",
+      data.model || OPENAI_LITE,
       {
         inputTokens: (data.usage?.prompt_tokens ?? NaN) - (data.usage?.prompt_tokens_details?.cached_tokens ?? 0),
         cacheReadInputTokens: data.usage?.prompt_tokens_details?.cached_tokens ?? 0,

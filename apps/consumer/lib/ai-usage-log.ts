@@ -16,6 +16,8 @@ const PRICES: Record<string, ModelPrice> = {
   'claude-opus-4-7': { input: 5, output: 25, cacheRead: .5 },
   'claude-opus-4-8': { input: 5, output: 25, cacheRead: .5 },
   'claude-opus-5-5': { input: 4, output: 20, cacheRead: .2 },
+  // OpenAI standard rates, 2026-12-20. Long pricing applies to the whole request.
+  'gpt-6-luna': { input: .1, output: .5, cacheRead: .01 },
   'gpt-4.1-mini': { input: .4, output: 1.6, cacheRead: .1 },
   'gpt-4o': { input: 2.5, output: 10, cacheRead: 1.25 },
   'gpt-4o-mini': { input: .15, output: .6, cacheRead: .075 },
@@ -72,11 +74,14 @@ export function measureCost(model: string, usage: TokenUsage): CostMeasurement {
     };
     return { costUsd: null, status: 'unpriced', basis: 'elapsed audio only; model price unavailable' };
   }
-  const p = priceFor(model);
+  const base = priceFor(model);
+  const luna = base === PRICES['gpt-6-luna'];
+  const p = luna && usage.inputTokens + count(usage.cacheReadInputTokens) + count(usage.cacheCreationInputTokens) > 272_000
+    ? { input: .2, output: .75, cacheRead: .02 } : base;
   if (!p) return { costUsd: null, status: 'unpriced', basis: 'model price not verified' };
   return { costUsd: round((count(usage.inputTokens) * p.input + count(usage.outputTokens) * p.output
     + count(usage.cacheCreationInputTokens) * p.input * 1.25 + count(usage.cacheReadInputTokens) * p.cacheRead) / 1_000_000),
-    status: 'priced', basis: 'provider token counts; standard global rates checked 2026-10-15' };
+    status: 'priced', basis: luna ? 'provider token counts; standard rates checked 2026-12-20' : 'provider token counts; standard global rates checked 2026-10-15' };
 }
 /** Budget callers must refuse an unpriceable estimate, never convert null to 0. */
 export function computeCostUsd(model: string, usage: TokenUsage): number {

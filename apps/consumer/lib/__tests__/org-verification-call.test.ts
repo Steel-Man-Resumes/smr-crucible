@@ -24,3 +24,18 @@ it("valid verification returns only unsupported claims and records available usa
  const result=await runOrgVerificationCall("model","prompt","synthetic",{fetch:async()=>response(JSON.stringify({sentences:[{text:"invented",kind:"claim",supported:false},{text:"true",kind:"claim",supported:true}]})),record:async()=>{count++}});
  assert.deepEqual(result,["invented"]); assert.equal(count,1);
 });
+
+it("staff verification keeps the JSON contract and visible answer budget on Luna", async () => {
+  let body;
+  await runOrgVerificationCall("gpt-6-luna", "prompt", "synthetic", {
+    fetch: async (_url, init) => {
+      body = JSON.parse(String(init?.body));
+      return response('{"sentences":[]}');
+    },
+    record: async () => {},
+  });
+  assert.deepEqual(body, {
+    model: "gpt-6-luna", reasoning_effort: "none", max_completion_tokens: 900,
+    response_format: { type: "json_object" }, messages: [{ role: "user", content: "prompt" }],
+  });
+});
