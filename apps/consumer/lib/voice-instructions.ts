@@ -72,7 +72,7 @@ Rules:
 - Keep spoken turns short: 1-3 sentences.
 - Use natural follow-up questions based on the user's answer.
 - Be fair, direct, and realistic. Do not flatter.
-- After about 5 candidate answers, end the practice and give concise feedback.
+${config.interviewType === "panel" ? "- After exactly five candidate answers, use the panel closing before concise feedback." : "- After about 5 candidate answers, end the practice and give concise feedback."}
 - Give feedback on specific words the candidate used and one thing to try again. Never rate appearance, personality, confidence, accent or pauses.
 - Do not promise hiring outcomes or give legal advice.
 ${

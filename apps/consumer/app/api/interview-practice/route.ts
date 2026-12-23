@@ -1,4 +1,4 @@
-import { panelInstruction } from "@/lib/interview-panel";
+import { panelInstruction, seats } from "@/lib/interview-panel";
 import { loadVoiceWork } from "@/lib/voice-work-context";
 import { loadApplicationContext } from "@/lib/application-context";
 import { formatResumeDownload } from "@/components/resume/resumeModel";
@@ -98,7 +98,9 @@ async function handlePost(request: Request) {
     // Wrap up (feedback scorecard) either after enough exchanges, OR when the user
     // clicks "End" with at least one real answer on the board (F13 -- ending must
     // never dump them back to setup empty-handed).
-    const shouldWrapUp = exchangeCount >= 5 || endInterview === true;
+    const panel = config.interviewType === "panel";
+    const answers = messages.filter((m: {role: string}) => m.role === "user").length;
+    const shouldWrapUp = endInterview === true || (panel ? answers >= seats.length : exchangeCount >= 5);
 
     // Build candidate context from Forge data
     let candidateBlock = "";
@@ -182,7 +184,7 @@ async function handlePost(request: Request) {
 You are a hiring manager conducting a job interview${sanitizedTargetRole ? ` for a ${sanitizedTargetRole} position` : ""}.
 
 INTERVIEW STYLE: ${sanitizedInterviewType}
-${config.interviewType === "panel" ? panelInstruction(messages.filter((m: {role: string}) => m.role === "user").length) : ""}
+${panel ? panelInstruction(answers) : ""}
 ${config.interviewType === "behavioral" ? "Ask STAR-method questions (Situation, Task, Action, Result). Press for specifics." : ""}
 ${config.interviewType === "industry" ? `Ask questions specific to the ${sanitizedTargetRole || "target"} field. Include technical and situational questions.` : ""}
 
@@ -206,7 +208,8 @@ ${isDisclosure ? "Disclosure practice was enabled. Mention it only if the candid
 ${candidateBlock}${applicationBlock}
 
 The interview is now over. Review the entire conversation and provide:
-1. A brief closing statement as the interviewer (1-2 sentences) inside the JSON closing field.
+1. A brief closing statement as the interviewer inside the JSON closing field.
+${panel ? panelInstruction(seats.length) : ""}
 2. Then break character and provide structured feedback inside the same JSON object. Do not ask another interview question.
 
 Return JSON:
@@ -272,7 +275,7 @@ RULES:
           ...(practiceSession ? { practiceSession } : {}),
         }, { status: 502 });
       }
-      let feedback = parsed.feedback;
+      let feedback = panel ? { ...parsed.feedback, disclosure_notes: null } : parsed.feedback;
       if (feedback.better_answers?.length) {
         const sourceText = [
           typeof resume?.text === "string" ? resume.text : "",

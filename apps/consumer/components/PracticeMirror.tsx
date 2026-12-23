@@ -2,18 +2,19 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
-import { frameTip } from "../lib/interview-panel";
+import { frameTip, panelCue } from "../lib/interview-panel";
 
 type Detector = { detect: (video: HTMLVideoElement) => Promise<{boundingBox: DOMRectReadOnly}[]> };
 
 // No stream leaves this component. The interview connection owns a separate audio track.
-export function PracticeMirror({ turns, hideCues = false }: { turns: readonly {role: string}[]; hideCues?: boolean }) {
+export function PracticeMirror({ turns, mode }: { turns: readonly {role: string}[]; mode?: string }) {
   const t = useTranslations("refineryInterview.interview.mirror");
   const [on, setOn] = useState(false);
   const [coach, setCoach] = useState(false);
   const [tip, setTip] = useState<ReturnType<typeof frameTip> | "unavailable">("guide");
   const video = useRef<HTMLVideoElement>(null);
   const n = turns.filter(turn => turn.role === "user").length;
+  const cue = panelCue(mode, n);
   useEffect(() => {
     const el = video.current;
     if (!on || !el) return;
@@ -68,10 +69,10 @@ export function PracticeMirror({ turns, hideCues = false }: { turns: readonly {r
   }, [on]);
 
   return <section className="mt-4 space-y-3 border-t border-t-line pt-4 text-sm text-t-white">
-    {!hideCues && <label className="flex items-center gap-2">
+    {cue && <label className="flex items-center gap-2">
       <input type="checkbox" checked={coach} onChange={e => setCoach(e.target.checked)} />{t("coach")}
     </label>}
-    {coach && <p className="text-t-amber-bright">{t(n === 0 ? "first" : n === 1 ? "next" : n < 4 ? "result" : "ask")}</p>}
+    {cue && coach && <p role="status" className="text-t-amber-bright">{t(cue)}</p>}
     <p>{t("privacy")}</p>
     <button type="button" aria-pressed={on} className="t-focus min-h-touch border border-t-steel px-4 py-2" onClick={() => { setTip("guide"); setOn(!on); }}>{t(on ? "off" : "on")}</button>
     {on && <div className="relative max-w-xs">

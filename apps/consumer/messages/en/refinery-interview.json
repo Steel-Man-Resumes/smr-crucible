@@ -289,7 +289,8 @@
       "unavailable": "Camera unavailable. You can keep practicing without it.",
       "coach": "Show t.ROY practice cues",
       "next": "Name one thing you did yourself.",
-      "first": "Picture one specific time.",
+      "first": "Name the task and how you learned it.",
+      "handoff": "Who took over next, or who helped you?",
       "result": "How did you find out what happened next?",
       "ask": "Think of one question you have about the work."
     },

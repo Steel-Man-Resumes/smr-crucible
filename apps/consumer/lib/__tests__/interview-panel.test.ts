@@ -1,6 +1,6 @@
 import {test} from "node:test";
 import assert from "node:assert/strict";
-import {panelInstruction, frameTip} from "../interview-panel";
+import {panelInstruction, frameTip, panelCue, seats} from "../interview-panel";
 import {buildVoiceSessionConfig} from "../voice-instructions";
 
 test("five panel questions assign a speaker and ask for evidence", () => {
@@ -26,4 +26,24 @@ test("framing only uses box size and location", () => {
   assert.equal(frameTip(100,100,{...b,height:90}),"back");
   assert.equal(frameTip(0,0,b),"guide");
   assert.equal(frameTip(100,100),"guide");
+});
+
+test("text and voice protect the candidate and end after five turns", () => {
+  assert.equal(seats.length,5);
+  const voice = buildVoiceSessionConfig({config:{interviewType:"panel"}}).instructions;
+  for (const prompt of [voice, ...Array.from({length:8},(_,i)=>panelInstruction(i))]) {
+    assert.ok(prompt.includes("Do not initiate discussion of records."));
+    assert.ok(prompt.includes("Never infer honesty, emotions, ability or fit from appearance, accent, speech style or pauses."));
+    assert.doesNotMatch(prompt,/undefined/);
+  }
+  assert.match(voice,/After the fifth answer/);
+  for (const n of [5,6,7]) {
+    assert.match(panelInstruction(n),/Closing: .*one sentence.*Thank them and say the round is over/);
+    assert.doesNotMatch(panelInstruction(n),/manager:|supervisor:|peer:|Ask one short question/);
+  }
+});
+test("only the current panel seat can offer a practice cue", () => {
+  assert.deepEqual([0,1,2,3,4,5].map(n=>panelCue("panel",n)),["first","next","handoff","result","ask",undefined]);
+  for (const mode of [undefined,"general","behavioral","industry","disclosure"])
+    for(let n=0;n<=5;n++)assert.equal(panelCue(mode,n),undefined);
 });

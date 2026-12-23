@@ -289,7 +289,8 @@
       "unavailable": "Cámara no disponible. Puedes seguir sin ella.",
       "coach": "Mostrar pistas de t.ROY",
       "next": "Describe una acción que hiciste tú.",
-      "first": "Piensa en una situación concreta.",
+      "first": "Di qué tarea hiciste y cómo la aprendiste.",
+      "handoff": "¿Quién siguió con la tarea o quién te ayudó?",
       "result": "¿Cómo supiste qué pasó después?",
       "ask": "Piensa en una pregunta sobre el trabajo."
     },

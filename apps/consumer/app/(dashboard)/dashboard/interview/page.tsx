@@ -973,6 +973,9 @@ ${userNotes.trim() ? `<h2>Your Notes</h2><p>${esc(userNotes).replace(/\n/g, "<br
 
   // --- Feedback ---
   if (step === "feedback" && feedback) {
+    const lastMessage = messages[messages.length - 1];
+    const closing = config.interviewType === "panel" && lastMessage?.role === "assistant"
+      ? lastMessage.content : null;
     return (
       <div className="max-w-2xl">
         <h1 className="text-2xl font-bold text-t-white mb-2">
@@ -981,6 +984,7 @@ ${userNotes.trim() ? `<h2>Your Notes</h2><p>${esc(userNotes).replace(/\n/g, "<br
         <p className="text-base text-t-phos-dim mb-6">
           {t("feedback.intro")}
         </p>
+        {closing && <p role="status" className="mb-5 border-l-2 border-t-amber pl-4 text-t-white">{closing}</p>}
 
         {voiceSaveWarning && <p role="alert" className="mb-4 text-sm text-t-amber-bright">{voiceSaveWarning}</p>}
         {/* Strengths */}
@@ -1763,7 +1767,7 @@ function VoicePracticePanel({
         </div>
       </div>
 
-      {status === "live" && !finishing && <PracticeMirror turns={captions} />}
+      {status === "live" && !finishing && <PracticeMirror turns={captions} mode={voiceContextRef.current?.config?.interviewType} />}
       {saveWarning && <p role="alert" className="mt-3 text-sm text-t-amber-bright">{saveWarning}</p>}
       {reportError && (
         <div className="mt-4" role="alert">
