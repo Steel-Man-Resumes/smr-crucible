@@ -289,7 +289,7 @@ export default function WalkthroughPage() {
             </nav>
             {room>=0 && <p className="mb-3 text-sm text-white">{rooms[room].question} {room===3 && "This demonstration does not establish facility approval or deployment."}</p>}
             <TourPlayer key={room} steps={cuts[room]} />
-            {room>=0 && <details className="mt-3 text-sm text-white"><summary>Send this tour</summary><p>Choose the matching PDF for a follow-up. To replay this view, use the address below.</p><input aria-label="Tour address" className="w-full bg-black p-2" readOnly value={typeof window === "undefined" ? "" : window.location.origin+window.location.pathname+"?for="+rooms[room].id} onFocus={e=>e.target.select()} /></details>}
+            {room>=0 && <details className="mt-3 text-sm text-white"><summary>Link to this tour</summary><p>Copy this address to open the same view again.</p><input aria-label="Tour address" className="w-full bg-black p-2" readOnly value={typeof window === "undefined" ? "" : window.location.origin+window.location.pathname+"?for="+rooms[room].id} onFocus={e=>e.target.select()} /></details>}
           </div>
           <a href={SITE + "/guides#hiring-game"} className="mt-5 inline-block text-[#dbc173] underline underline-offset-4">Try a Hiring Game lesson on paper or in class</a>
           <p className="mt-4 text-xs text-[#8f897a]">
