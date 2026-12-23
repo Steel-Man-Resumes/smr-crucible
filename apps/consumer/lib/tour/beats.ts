@@ -78,7 +78,7 @@ export const TOUR_BEATS: readonly TourBeat[] = [
   {
     kind: 'stage', id: 'hook', chapter: 'game', scene: 'title', extra: 600,
     title: 'A resume is one move in the hiring game.',
-    body: "Pick a job. Can you point to one thing you did that shows you can do it?",
+    body: "Hiring is a process, and it was built to serve the employer. With a record it cuts harder. So let's play it smart.",
     sr: 't.ROY stands beside the line, a resume is one move in the hiring game.',
   },
   {
