@@ -29,7 +29,7 @@ type Cam = { s: number; tx: number; ty: number; ms: number; ease: string };
 type Pt = [number, number];
 
 /** The record choice the scene should show when a beat starts, from the beats before it. */
-function choiceBefore(i: number): RecordChoice {
+function choiceBefore(i: number, STEPS: Step[]): RecordChoice {
   let c: RecordChoice = "off";
   for (let k = 0; k < i; k++) {
     const a = STEPS[k].action;
@@ -175,7 +175,10 @@ function CloseScene({ time }: { time: number }) {
 
 /* ── Player ───────────────────────────────────────────────────────────── */
 
-export function TourPlayer() {
+const fullTour = STEPS;
+const allChapters = CHAPTERS;
+export function TourPlayer({ steps: STEPS = fullTour }: { steps?: Step[] }) {
+  const CHAPTERS = useMemo(() => allChapters.filter(c => STEPS.some(s => s.chapter === c.id)), [STEPS]);
   const rootRef = useRef<HTMLDivElement>(null);
   const stageRef = useRef<HTMLDivElement>(null);
   const sceneRef = useRef<HTMLDivElement>(null);
@@ -286,7 +289,7 @@ export function TourPlayer() {
   /* New beat: reset the clock and put the live record scene in the right state. */
   useEffect(() => {
     setElapsed(0);
-    if (step.scene === "record") setChoice(choiceBefore(i));
+    if (step.scene === "record") setChoice(choiceBefore(i, STEPS));
   }, [i, step.scene]);
 
   /* Measure a spotlight in a live scene, in 0..1 of the scene. */
@@ -404,7 +407,7 @@ export function TourPlayer() {
     setManual(true);
     setPlaying(false);
     setUserPaused(true);
-  }, []);
+  }, [STEPS]);
   const toggle = useCallback(() => {
     if (reduced) return;
     if (manual && !last) { setManual(false); setElapsed(0); setUserPaused(false); setPlaying(true); return; }
@@ -431,7 +434,7 @@ export function TourPlayer() {
     else if (e.key === "ArrowLeft") { e.preventDefault(); go(i - 1); }
   };
 
-  const chapterStart = useMemo(() => CHAPTERS.map((c) => STEPS.findIndex((s) => s.chapter === c.id)), []);
+  const chapterStart = useMemo(() => CHAPTERS.map((c) => STEPS.findIndex((s) => s.chapter === c.id)), [STEPS, CHAPTERS]);
   const ring = 3 / (cam.s || 1);
   const ripple = step.click && !still && time >= 2100 && time < 2750 ? { p: cursor.p, k: i } : null;
   const isImg = scene.kind === "img";
@@ -697,4 +700,3 @@ export function TourPlayer() {
     </div>
   );
 }
-

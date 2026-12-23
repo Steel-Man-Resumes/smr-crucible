@@ -25,6 +25,7 @@ import { coachPagePrompt, readCoachPageContext } from "@/lib/assistant-page-cont
  */
 
 import { NextResponse } from "next/server";
+import { learningNote } from "@/lib/learning-note";
 import { streamText } from "ai";
 import { auth } from "@/auth";
 import { forgeUserId } from "@/lib/session-policy";
@@ -152,6 +153,7 @@ export async function POST(request: Request) {
   const systemPrompt =
     buildCoachSystemPrompt(profile) +
     coachPagePrompt(ctx.currentPage, ctx.uiContext) +
+    learningNote(lastUserText(messages)) +
     skillsContext +
     selectedWorkPrompt(selectedWork) +
     coachServerPartsPrompt(serverParts) +

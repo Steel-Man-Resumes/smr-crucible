@@ -25,6 +25,7 @@ import { useEffect, useRef, useState } from "react";
 import { ArrowLeft, ArrowRight, X } from "lucide-react";
 import { RecordDemo } from "./record-demo";
 import { TOOLS } from "./tour";
+import { rooms, sequence } from "./rooms";
 import { TourPlayer } from "./TourPlayer";
 
 const SITE = "https://www.steelmanresumes.com";
@@ -199,7 +200,10 @@ function LineBuild() {
 
 /* ── The page ─────────────────────────────────────────────────────────── */
 
+const cuts = rooms.map(sequence);
 export default function WalkthroughPage() {
+  const [room,setRoom] = useState(-1);
+  useEffect(()=>setRoom(rooms.findIndex(r=>r.id===new URLSearchParams(location.search).get("for"))),[]);
   const [open, setOpen] = useState<Shot | null>(null);
   const [active, setActive] = useState("tour");
 
@@ -269,7 +273,7 @@ export default function WalkthroughPage() {
         <div className="mx-auto max-w-[1500px]">
           <div className="mb-3 flex flex-wrap items-end justify-between gap-x-6 gap-y-1">
             <div>
-              <p className="font-mono text-xs uppercase tracking-[0.14em] text-[#dbc173]">Guided tour · about 4 minutes</p>
+              <p className="font-mono text-xs uppercase tracking-[0.14em] text-[#dbc173]">{room < 0 ? "Guided tour · about 4 minutes" : "The Hiring Game · 2 minutes · Fictional examples"}</p>
               <h1 className="mt-1 text-xl font-bold leading-tight text-[#f4efe2] sm:text-2xl">A resume is one move in the hiring game.</h1>
             </div>
             <a href="#forge" className="hidden text-sm text-[#b9b2a0] underline underline-offset-4 hover:text-white sm:inline">
@@ -280,7 +284,12 @@ export default function WalkthroughPage() {
               chapter bar ~90 + note ~30 above and below a 16:10 stage. Checked at 1093x614 (a 1366x768 laptop
               at 125% scaling), 1229x691, 1366x768 and 1920x1080 (2026-11-01). */}
           <div className="mx-auto" style={{ maxWidth: "max(320px, calc((100svh - 285px) * 1.6 + 360px))" }}>
-            <TourPlayer />
+            <nav aria-label="Choose a walkthrough" className="mb-3 flex flex-wrap gap-3 text-sm text-[#dbc173]">
+              {[...rooms,{id:"",label:"Full walkthrough"}].map((r,n)=><a key={r.id} className="underline underline-offset-4" aria-current={(r.id ? room===n : room===-1) ? "page" : undefined} href={r.id ? "?for="+r.id : "/walkthrough"}>{r.label}</a>)}
+            </nav>
+            {room>=0 && <p className="mb-3 text-sm text-white">{rooms[room].question} {room===3 && "This demonstration does not establish facility approval or deployment."}</p>}
+            <TourPlayer key={room} steps={cuts[room]} />
+            {room>=0 && <details className="mt-3 text-sm text-white"><summary>Send this tour</summary><p>Choose the matching PDF for a follow-up. To replay this view, use the address below.</p><input aria-label="Tour address" className="w-full bg-black p-2" readOnly value={typeof window === "undefined" ? "" : window.location.origin+window.location.pathname+"?for="+rooms[room].id} onFocus={e=>e.target.select()} /></details>}
           </div>
           <p className="mt-4 text-xs text-[#8f897a]">
             Real screens from the live product, each labeled with its date. Every person shown is fictional. Tap the screen to pause.
@@ -449,11 +458,10 @@ export default function WalkthroughPage() {
       <Chapter
         id="programs"
         n="05 · For programs"
-        title="Programs see what the person chooses to share."
+        title="Check what the program can see."
         lead={
           <p>
-            Crucible is the staff side: a workspace beside each person in a program. Sharing is off until the person turns it on, one item
-            at a time. Disclosure plans and interview practice stay private.
+            Crucible is the staff side: a workspace beside each person in a program. Review program requirements and optional sharing separately. Staff may see activity counts. Disclosure text and interview answers stay private through program sharing.
           </p>
         }
       >
