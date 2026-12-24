@@ -136,6 +136,9 @@ function StartInner() {
     setBusy(false);
     if (!saved) { navigating.current = false; setSaveError(t("saveFailed")); return; }
     keepInRun(task);
+    // A deliberate new choice of Upload or Build with me is not a reload: the run marker that keeps a reload on the
+    // saved page (F13 stopgap, app/(forge)/resume/page.tsx) must not send this choice back to it.
+    if (entry) updateSession({ editorSkippedRun: undefined });
     router.push(entry && task === "resume" ? `/resume?entry=${entry}` : seat(routeHref(task, { signedIn: focus.signedIn, hasResume })));
   }
 

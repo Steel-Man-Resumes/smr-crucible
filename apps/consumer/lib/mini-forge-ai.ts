@@ -1,7 +1,7 @@
 /**
  * Mini Forge AI processing.
  *
- * Uses Haiku 4.5 (fastest/cheapest). Non-streaming -- deferred batch call.
+ * Uses the fast tier, MODEL_FAST (fastest/cheapest). Non-streaming -- deferred batch call.
  * Routes through callAI so every call is (a) token-accounted in ai_token_usage
  * and (b) covered by the Anthropic->OpenAI fallback -- same as every other
  * consumer AI route. It used to fetch Anthropic directly, which meant its cost

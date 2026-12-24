@@ -632,7 +632,26 @@ describe("pre-merge review (2026-11-01): F3 sentence-level repeats, F4 tied send
     ];
     for (const [card, fin] of cases) assert.equal(withoutFinalRepeats(card, fin), card, card);
     assert.equal(withoutFinalRepeats("Marqus's hourly wage is not on file for me.", "Marqus's hourly wage is not on file for me. Open his page."), "");
-    const t = performance.now(); withoutFinalRepeats("Jean has a task open. ".repeat(5000), "Jean has a task open today. ".repeat(5000)); assert.ok(performance.now() - t < 1000);
+  });
+  it("R2-N2: repeat detection scales on long runs of paraphrased card sentences", async () => {
+    const { withoutFinalRepeats } = await import("../staff-answer-text");
+    // Compare equal total work. A quadratic pass costs about 8x more in one
+    // large call than in eight smaller ones. CPU time excludes scheduler waits.
+    const measure = (batches: number) => {
+      const card = "Jean has a task open. ".repeat(5000 / batches);
+      const final = "Jean has a task open today. ".repeat(5000 / batches);
+      const start = process.cpuUsage();
+      for (let i = 0; i < batches; i++) assert.equal(withoutFinalRepeats(card, final), "");
+      const { user, system } = process.cpuUsage(start);
+      return user + system; // microseconds
+    };
+    measure(8); // warm up before sampling
+    const samples = Array.from({ length: 3 }, () => ({ split: measure(8), whole: measure(1) }));
+    const median = (values: number[]) => values.sort((a, b) => a - b)[1];
+    const whole = median(samples.map(s => s.whole));
+    const ratio = median(samples.map(s => s.whole / s.split));
+    assert.ok(ratio < 3, `one call vs eight batches: ${ratio.toFixed(2)}x CPU, ${JSON.stringify(samples)}`);
+    assert.ok(whole < 1_000_000, `5,000 repeats took ${whole} microseconds of CPU`);
   });
   it("F4: ordinary send-it replies are not cut", async () => {
     const { withoutUngroundedRetraction } = await import("../staff-answer-text");

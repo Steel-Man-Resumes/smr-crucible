@@ -3,7 +3,7 @@
  *
  * Troy's locked decision (2026-06-07): coaching/generation quality comes from
  * Anthropic, with OpenAI as a resilience fallback (the same failover doctrine
- * used across t.ROY). Default model: MODEL_CHAT (Sonnet 4.6). Fallback: gpt-4o.
+ * used across t.ROY). Default model: MODEL_CHAT (Sonnet 5.5). Fallback: GPT-6 Luna.
  *
  * The single switch point for all 8 consumer AI routes -- callers use callAI()
  * unchanged. A caller may pass an explicit `model` (e.g. MODEL_DEEP for the
@@ -17,7 +17,7 @@
  */
 
 import { currentAiOperation } from './ai-operation-context';
-import { MODEL_CHAT, FALLBACK_CHAT } from "./ai/models";
+import { MODEL_CHAT, FALLBACK_CHAT, openAIChatParams, anthropicCallParams, anthropicReplyText } from "./ai/models";
 import { recordTokenUsage, type AiCallMeta } from "./ai-usage-log";
 
 export const AI_PROVIDER = "anthropic";
@@ -28,6 +28,17 @@ export const AI_FALLBACK_MODEL = FALLBACK_CHAT;
 const ANTHROPIC_VERSION = "2023-06-01";
 
 type Msg = { role: string; content: string };
+
+/**
+ * The provider answered, was billed, and declined to write (stop_reason
+ * "refusal"). The usage row is already written, so the fallback path must not
+ * add a second "failed, no usage" row for the same call.
+ */
+class AnthropicDeclined extends Error {
+  readonly usageRecorded = true;
+  constructor() { super("Anthropic declined the request"); }
+}
+const usageAlreadyRecorded = (err: unknown) => !!(err as { usageRecorded?: boolean } | null)?.usageRecorded;
 
 async function callAnthropic(
   system: string,
@@ -42,9 +53,9 @@ async function callAnthropic(
 
   // Anthropic takes `system` as a top-level field; messages must be user/assistant only.
   const body = {
-    model,
-    max_tokens: maxTokens,
-    ...(typeof meta?.temperature === "number" ? { temperature: meta.temperature } : {}),
+    // A 5.x model gets room to think and effort low, and no temperature (a 400 there).
+    // An older model id is sent exactly as before, temperature included.
+    ...anthropicCallParams(model, maxTokens, meta?.temperature),
     ...(system ? { system } : {}),
     messages: messages
       .filter((m) => m.role !== "system")
@@ -74,6 +85,11 @@ async function callAnthropic(
 
   const data = await response.json();
 
+  // A decline is an HTTP 200 with no usable words (stop_reason "refusal"). It is billed,
+  // so its usage is recorded, as a failed call; then it is thrown so the OpenAI fallback
+  // answers, where a fallback is allowed.
+  const declined = data.stop_reason === "refusal";
+
   // Exact token accounting -- Anthropic reports real usage on every response.
   {
     await recordTokenUsage(
@@ -85,14 +101,13 @@ async function callAnthropic(
         cacheCreationInputTokens: data.usage?.cache_creation_input_tokens ?? 0,
         cacheReadInputTokens: data.usage?.cache_read_input_tokens ?? 0,
       },
-      meta
+      declined ? { ...meta, outcome: 'failed' } : meta
     );
   }
 
-  const text =
-    Array.isArray(data.content) &&
-    data.content.find((b: { type?: string }) => b.type === "text")?.text;
-  return text || "";
+  if (declined) throw new AnthropicDeclined();
+
+  return anthropicReplyText(data);
 }
 
 async function callOpenAI(
@@ -118,8 +133,7 @@ async function callOpenAI(
       Authorization: `Bearer ${apiKey}`,
     },
     body: JSON.stringify({
-      model: AI_FALLBACK_MODEL,
-      max_tokens: maxTokens,
+      ...openAIChatParams(AI_FALLBACK_MODEL, maxTokens),
       messages: allMessages,
     }),
     signal,
@@ -176,14 +190,14 @@ export async function callAIWithProvider(
   if (meta?.anthropicOnly) {
     if (!hasAnthropic) throw new Error("ANTHROPIC_API_KEY not set");
     try { return { text: await callAnthropic(system, messages, maxTokens, model, meta, signal), provider: AI_PROVIDER, model }; }
-    catch (error) { await recordTokenUsage('anthropic',model,{inputTokens:0,outputTokens:0},{...meta,outcome:'failed',usageMissing:true}); throw error; }
+    catch (error) { if (!usageAlreadyRecorded(error)) await recordTokenUsage('anthropic',model,{inputTokens:0,outputTokens:0},{...meta,outcome:'failed',usageMissing:true}); throw error; }
   }
 
   if (hasAnthropic) {
     try {
       return { text: await callAnthropic(system, messages, maxTokens, model, meta, signal), provider: AI_PROVIDER, model };
     } catch (err) {
-      await recordTokenUsage('anthropic',model,{inputTokens:0,outputTokens:0},{...meta,outcome:'failed',usageMissing:true});
+      if (!usageAlreadyRecorded(err)) await recordTokenUsage('anthropic',model,{inputTokens:0,outputTokens:0},{...meta,outcome:'failed',usageMissing:true});
       // A caller-initiated abort (deadline) is intentional -- do NOT start a fresh
       // OpenAI call after the deadline already passed; propagate the abort.
       if (signal?.aborted) throw err;

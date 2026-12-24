@@ -51,7 +51,7 @@ async function withProviders<T>(route: Route, run: (calls: URL[], db: DbCall[]) 
       return new Response(JSON.stringify({ command: read ? "SELECT" : "INSERT", fields: read ? [{ name: "results", dataTypeID: 3802 }, { name: "fair_chance_info", dataTypeID: 25 }, { name: "query_params", dataTypeID: 3802 }] : [], rows, rowCount: rows.length, rowAsArray: true }), { status: 200, headers: { "Content-Type": "application/json" } });
     }
     calls.push(url);
-    const provider = url.hostname.startsWith("jsearch") ? "jsearch" : url.hostname.includes("adzuna") ? "adzuna" : url.hostname.includes("usajobs") ? "usajobs" : null;
+    const provider = url.hostname.startsWith("jsearch") || url.hostname === "api.openwebninja.com" ? "jsearch" : url.hostname.includes("adzuna") ? "adzuna" : url.hostname.includes("usajobs") ? "usajobs" : null;
     if (!provider) throw new Error(`unexpected host in test: ${url.hostname}`);
     const role = provider === "jsearch" ? String(url.searchParams.get("query")).replace(/ in .*$/, "") : provider === "adzuna" ? String(url.searchParams.get("what")) : String(url.searchParams.get("Keyword") || "");
     const { status, body } = route(provider, role);
@@ -146,7 +146,7 @@ test("(e) trade terms add a related search, original first, and say so on screen
     : fixtureRoute(provider, role);
   const result = await withProviders(rigging, async calls => {
     const r = await search("rigger");
-    const queries = calls.filter(u => u.hostname.startsWith("jsearch")).map(u => u.searchParams.get("query"));
+    const queries = calls.filter(u => u.hostname === "api.openwebninja.com").map(u => u.searchParams.get("query"));
     assert.deepEqual(queries, ["rigger in Milwaukee, WI", "rigging in Milwaukee, WI"], "original term is sent first and verbatim");
     return r;
   });

@@ -20,6 +20,7 @@
  * Nothing here writes a fact for the person.
  */
 
+import { editorWouldDropRecord, heldLanesSource, REPLACED_INPUT_CLEAR } from "@/lib/record-editor-gate";
 import { TroyWork } from "@crucible/consumer-ui";
 import { useEffect, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
@@ -84,7 +85,7 @@ function useFirstSave(signedIn: boolean) {
 
   async function save(text: string, extra: Partial<ForgeSessionData>, typed: string) {
     pending.current = { text, extra, typed };
-    updateSession({ ...extra, resumeText: text, lastPageVisited: "resume" });
+    updateSession({ ...extra, resumeText: text, lastPageVisited: "resume", ...REPLACED_INPUT_CLEAR });
     if (!signedIn) {
       setState({ kind: "saved", revision: null, kept: null });
       return;
@@ -247,9 +248,24 @@ export function FirstReward({
   onEditor: (text: string) => void;
 }) {
   const t = useTranslations("forgeStory");
-  const { updateSession } = useForgeSession();
+  const { session, updateSession } = useForgeSession();
   const fix = pickFirstFix(text);
   const needsContact = fix.kind === "add_contact";
+  // F13 stopgap: a job that "leave it off the page" would hold back. Its text goes on exactly as given: no automatic
+  // rewrite (a rewrite of its header could stop it being held), no editor; a typed contact goes above the work history.
+  const held = editorWouldDropRecord(text);
+  const [heldNote, setHeldNote] = useState(false);
+  /** The note opens: a contact typed so far is checked and saved with the text at once, so Back or a reload keeps it. */
+  function openHeldNote() {
+    const r = heldLanesSource(text, needsContact ? typed : null, (v) => applyFirstFix(text, fix, v));
+    if (!r.ok) {
+      setProblem(r.problem);
+      return;
+    }
+    setProblem(null);
+    updateSession({ resumeText: r.text, editorSkippedRun: String(session.startedAt ?? ""), lastPageVisited: "resume" });
+    setHeldNote(true);
+  }
   const [typed, setTyped] = useState("");
   const [working, setWorking] = useState(false);
   const [problem, setProblem] = useState<"empty" | "not_contact" | "unchanged" | null>(null);
@@ -263,7 +279,16 @@ export function FirstReward({
     setProblem(null);
     let next = text;
     try {
-      if (fix.kind === "add_contact") {
+      if (held) {
+        const r = heldLanesSource(text, fix.kind === "add_contact" ? contact : null, (typed) => applyFirstFix(text, fix, typed));
+        if (!r.ok) {
+          started.current = false;
+          setWorking(false);
+          setProblem(r.problem);
+          return;
+        }
+        next = r.text;
+      } else if (fix.kind === "add_contact") {
         if (contact?.trim()) {
           const r = applyFirstFix(text, fix, contact);
           if (r.ok) next = r.text;
@@ -353,13 +378,26 @@ export function FirstReward({
         <ResumePage text={text} draft />
       </div>
       <div className="mt-3 flex flex-col gap-2 text-sm">
-        <button type="button" onClick={() => void go(null, onDoMore)} className="t-focus min-h-touch self-start text-t-phos underline underline-offset-2 hover:text-t-white" data-testid="do-more">
+        <button type="button" onClick={() => void go(held && needsContact ? typed : null, onDoMore)} className="t-focus min-h-touch self-start text-t-phos underline underline-offset-2 hover:text-t-white" data-testid="do-more">
           {t("reward.addPreferences")}
         </button>
-        <button type="button" onClick={() => onEditor(text)} className="t-focus min-h-touch self-start text-t-phos underline underline-offset-2 hover:text-t-white" data-testid="first-reward-editor">
+        <button type="button" onClick={() => (held ? openHeldNote() : onEditor(text))} className="t-focus min-h-touch self-start text-t-phos underline underline-offset-2 hover:text-t-white" data-testid="first-reward-editor">
           {t("reward.editor")}
         </button>
       </div>
+      {held && heldNote && (
+        <section className="mt-3 border border-t-line bg-t-panel p-4" data-testid="held-skip-editor">
+          <p className="text-sm text-t-phos">{t("reward.heldNote")}</p>
+          <div className="mt-3 flex gap-2">
+            <button type="button" onClick={() => void go(needsContact ? typed : null, onBuild)} className="t-focus min-h-touch border border-t-line px-4 py-2 text-sm text-t-white hover:border-t-phos-dim">
+              {t("reward.heldContinue")}
+            </button>
+            <button type="button" onClick={() => setHeldNote(false)} className="t-focus min-h-touch px-4 py-2 text-sm text-t-phos underline underline-offset-2 hover:text-t-white" data-testid="held-note-back">
+              {t("reward.heldBack")}
+            </button>
+          </div>
+        </section>
+      )}
     </FlowPage>
   );
 }

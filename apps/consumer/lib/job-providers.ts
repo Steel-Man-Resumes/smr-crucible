@@ -13,9 +13,12 @@ const maxPages=(value?:number)=>Math.min(PAGES,Math.max(1,Number.isInteger(value
 const strict=(mode:string,f:JobSearchFilters)=>mode==="must"&&!f.includeUnknown;
 export const milesToProviderKm=(miles:number)=>Math.floor(miles*1.609344);
 
+/** JSearch is bought direct from OpenWeb Ninja (pay as you go) since 2026-12-08; RapidAPI only sells the free Basic plan now.
+ *  Same /search-v2 parameters and response; the key goes in x-api-key. */
+export const JSEARCH_BASE_URL="https://api.openwebninja.com/jsearch";
 /** Official JSearch spec: radius uses km and is advisory, cursor comes from data.cursor. */
 export function jsearchUrl(role:string,location:string,filters:JobSearchFilters,cursor?:string):URL {
-  const url=new URL("https://jsearch.p.rapidapi.com/search-v2");
+  const url=new URL(`${JSEARCH_BASE_URL}/search-v2`);
   url.searchParams.set("query",`${role||"jobs"} in ${location}`);
   url.searchParams.set("country","us"); url.searchParams.set("num_pages","1");
   if(cursor)url.searchParams.set("cursor",cursor);
@@ -39,7 +42,7 @@ export async function fetchJSearchJobs(role:string,location:string,_radiusMiles:
     for(let attempt=0;attempt<(page===0?2:1)&&requests<3;attempt++){
       const remaining=24000-(Date.now()-started);if(remaining<300){partial=true;break;}
       requests++;
-      try{response=await getJson(jsearchUrl(role,location,filters,cursor).toString(),{headers:{"X-RapidAPI-Key":key,"X-RapidAPI-Host":"jsearch.p.rapidapi.com"}},remaining);}catch{response=null;}
+      try{response=await getJson(jsearchUrl(role,location,filters,cursor).toString(),{headers:{"x-api-key":key}},remaining);}catch{response=null;}
       if(response?.ok||response?.status===429)break;
     }
     if(!response?.ok){failed=jobs.length===0;status=response?.status;partial=jobs.length>0;break;}

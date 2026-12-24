@@ -288,10 +288,13 @@ export function withoutFinalRepeats(text: string, final: string): string {
   if (final.includes(text.trim())) return "";
   // The final's sentences are read once (review R2-N2: rebuilding them per sentence was quadratic).
   const finals = sentencesOf(final).map((f) => { const w = wordsOf(f); return { set: new Set(w), neg: negTargets(w) }; });
+  // An exact miss scans the entire final. Search only once per distinct card sentence.
+  const exactMatches = new Map<string, boolean>();
   const repeated = (sentence: string) => {
     const w = wordsOf(sentence);
     if (w.length < 4) return false;
-    if (final.includes(sentence)) return true;
+    if (!exactMatches.has(sentence)) exactMatches.set(sentence, final.includes(sentence));
+    if (exactMatches.get(sentence)) return true;
     const content = w.filter((x) => !STOP.has(x));
     const neg = negTargets(w);
     return finals.some((f) => f.neg === neg && content.every((x) => f.set.has(x)));

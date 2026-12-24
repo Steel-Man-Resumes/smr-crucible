@@ -228,7 +228,9 @@ function boundSource(rev: ArtifactRevision, runId: string, choice: RecordChoice)
   const issuedUnder = readReceipt(ev.writerReceipt)?.rc;
   if (issuedUnder) {
     if (issuedUnder !== choice) return null;
-  } else if (choice !== "off" && withholdRecordLines(found.ownResumeText, false).kept.trim() === resume) {
+  } else if (choice !== "off" && withholdRecordLines(found.ownResumeText, false, { beforePresidioFix: true }).kept.trim() === resume) {
+    // An older receipt was issued under the record list as it stood then, so it is read with that list (review X3:
+    // reading it with today's narrower "presidio" rule dropped a source this check used to accept).
     return null;
   }
   if (withholdRecordLines(found.ownResumeText, keepSourceRecordLines(choice)).kept.trim() !== resume) return null;
@@ -241,9 +243,18 @@ function boundSource(rev: ArtifactRevision, runId: string, choice: RecordChoice)
   if (resume) {
     const words = found.ownWords.trim();
     const opens = (head: string) => words === head || words.startsWith(`${head}\n\n`);
-    const standIn = recordChoiceWords(found.ownResumeText, "state").trim();
     if (!opens(resume)) return null;
-    if (standIn && opens(`${resume}\n\n${standIn}`) !== (choice === "state")) return null;
+    // The stand-in check, once per facility list: today's, and the one older sources were built with (review X4, X5).
+    // Under one list the rule is the one it always was: no block means no constraint; otherwise the words open with the
+    // block exactly when the choice is "state". A source passes under "state" when it passes under either list (it was
+    // built under one of them), and under any other choice only when it passes under both (no state block of either
+    // day may hide under "facility" or "off"). When the two lists agree this is the single check it always was.
+    const blocks = [
+      recordChoiceWords(found.ownResumeText, "state").trim(),
+      recordChoiceWords(found.ownResumeText, "state", { beforePresidioFix: true }).trim(),
+    ];
+    const passesUnder = (block: string) => !block || opens(`${resume}\n\n${block}`) === (choice === "state");
+    if (choice === "state" ? !blocks.some(passesUnder) : !blocks.every(passesUnder)) return null;
   }
   return found;
 }

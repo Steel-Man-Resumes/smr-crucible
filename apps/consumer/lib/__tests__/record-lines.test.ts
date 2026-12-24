@@ -64,3 +64,30 @@ test("a record phrase inside another entry removes only that line", () => {
   assert.ok(r.kept.includes("Northgate Freight") && r.kept.includes("40 pallets"));
   assert.equal(r.withheld.length, 1);
 });
+
+// Review X3 (2026-12-17): whole entries, both directions, under the default (record lines held back).
+test("an English job at Presidio Inc. is kept whole; custody entries naming a presidio are still held whole", () => {
+  const job = "Help Desk Technician | Presidio Inc., 2021 - 2024\nResolved 40 tickets a week.\nTrained 5 new hires.";
+  const r = withholdRecordLines(job, false);
+  assert.deepEqual(r.withheld, []);
+  assert.equal(r.kept, job);
+  for (const held of [
+    "Served time at the presidio federal, 2019 - 2021",
+    "Cocinero | kitchen duty at Presidio Estatal, 2019 - 2021\nCooked for 300 people a day.",
+    "Cumplí pena de presidio capital durante cinco inviernos.",
+    "Cocinero | Presidio | 2019 - 2021\nPreparé 200 comidas al día.",
+    "Estuve en el presidio por tres años",
+  ]) {
+    const h = withholdRecordLines(held, false);
+    assert.ok(h.withheld.length > 0, held);
+    assert.doesNotMatch(h.kept, /presidio/i, held);
+  }
+  // A dated header that names one takes its duty line with it.
+  const entry = withholdRecordLines("Cocinero | kitchen duty at Presidio Estatal, 2019 - 2021\nCooked for 300 people a day.", false);
+  assert.equal(entry.kept, "");
+});
+
+test("the before-the-fix list still holds the Presidio Inc. job (used only for older receipts)", () => {
+  const job = "Help Desk Technician | Presidio Inc., 2021 - 2024\nResolved 40 tickets a week.";
+  assert.equal(withholdRecordLines(job, false, { beforePresidioFix: true }).kept, "");
+});

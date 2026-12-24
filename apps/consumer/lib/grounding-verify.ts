@@ -1,3 +1,4 @@
+import { OPENAI_LITE, openAIChatParams } from "./ai/models";
 import { hasSpanishRecordWords } from "@crucible/core/src/recordLexicon";
 import { isRecordSensitive, isJusticeProfessionTitle, hasInsideContext } from "./record-words";
 import { groundingSourceWindow } from "./grounding-source-window";
@@ -12,7 +13,7 @@ import { groundingSourceWindow } from "./grounding-source-window";
  * back to the user's SOURCE, then strips/generalizes what isn't supported.
  *
  * Doctrine:
- * - Cheap model only (gpt-4o-mini). One metered call per document. Measured in the
+ * - Cheap model only (GPT-6 Luna). One metered call per document. Measured in the
  *   cost trial before this is public.
  * - FAIL-OPEN: any error, timeout, missing key, unparseable response, or a
  *   suspiciously short rewrite returns the ORIGINAL text unchanged. A verifier
@@ -149,7 +150,7 @@ export function supervisionRule(ask: boolean): string {
 }
 
 const VERIFY_TIMEOUT_MS = 15000;
-const VERIFY_MODEL = "gpt-4o-mini";
+const VERIFY_MODEL = OPENAI_LITE;
 // The model only ever sees the first MAX_VERIFY_CHARS of source/output. A rewrite
 // must never be APPLIED when the document exceeds this, or everything past the
 // window would be silently deleted (Codex finding 6). Above it we still flag.
@@ -267,10 +268,8 @@ ${output.slice(0, MAX_VERIFY_CHARS)}
           Authorization: `Bearer ${apiKey}`,
         },
         body: JSON.stringify({
-          model: VERIFY_MODEL,
           response_format: { type: "json_object" },
-          temperature: 0,
-          max_tokens: 3000,
+          ...openAIChatParams(VERIFY_MODEL, 3000),
           messages: [
             { role: "system", content: system },
             { role: "user", content: user },
@@ -493,10 +492,8 @@ ${items.map((i) => `[${i.id}] (${i.role}) ${i.text}`).join("\n")}`;
         method: "POST",
         headers: { "Content-Type": "application/json", Authorization: `Bearer ${apiKey}` },
         body: JSON.stringify({
-          model: VERIFY_MODEL,
           response_format: { type: "json_object" },
-          temperature: 0,
-          max_tokens: 3000,
+          ...openAIChatParams(VERIFY_MODEL, 3000),
           messages: [
             { role: "system", content: system },
             { role: "user", content: user },
@@ -688,10 +685,8 @@ ${eduLines.join("\n") || "(none)"}`;
         method: "POST",
         headers: { "Content-Type": "application/json", Authorization: `Bearer ${apiKey}` },
         body: JSON.stringify({
-          model: VERIFY_MODEL,
           response_format: { type: "json_object" },
-          temperature: 0,
-          max_tokens: 1500,
+          ...openAIChatParams(VERIFY_MODEL, 1500),
           messages: [
             { role: "system", content: system },
             { role: "user", content: user },

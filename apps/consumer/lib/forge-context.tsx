@@ -65,6 +65,9 @@ export interface ForgeSessionData {
   /** Structured base resume built in the Forge (Phase 7). Carried into the
    *  analysis and saved as the base the Application Tailor aims at jobs. */
   resumeDoc?: ResumeDocument;
+  /** F13 stopgap: the run (startedAt) whose text skipped the editor because a job would be held back. A reload of
+   *  that run shows the saved page instead of the upload shortcut. */
+  editorSkippedRun?: string;
 
   /** The lane this run belongs to; null is work outside named lanes. */
   forgeLaneId?: string | null;

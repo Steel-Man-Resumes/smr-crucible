@@ -1,6 +1,7 @@
 import type { EnrichmentProvider, EnrichmentTask, ProviderCtx, ProviderResult } from './types';
 
-const RAPIDAPI_HOST = 'jsearch.p.rapidapi.com';
+// OpenWeb Ninja direct since 2026-12-08 (RapidAPI sells only the free Basic plan).
+const JSEARCH_BASE_URL = 'https://api.openwebninja.com/jsearch';
 
 function getApiKey(): string {
   const key = process.env.JSEARCH_API_KEY;
@@ -9,13 +10,12 @@ function getApiKey(): string {
 }
 
 async function jsearchFetch(endpoint: string, params: Record<string, string>): Promise<unknown> {
-  const url = new URL(`https://${RAPIDAPI_HOST}/${endpoint}`);
+  const url = new URL(`${JSEARCH_BASE_URL}/${endpoint}`);
   Object.entries(params).forEach(([k, v]) => url.searchParams.set(k, v));
 
   const res = await fetch(url.toString(), {
     headers: {
-      'X-RapidAPI-Key': getApiKey(),
-      'X-RapidAPI-Host': RAPIDAPI_HOST,
+      'x-api-key': getApiKey(),
     },
   });
 
