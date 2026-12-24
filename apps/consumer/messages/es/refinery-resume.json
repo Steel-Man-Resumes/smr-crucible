@@ -87,7 +87,7 @@
     "customFrom": "Desde",
     "customTo": "Hasta",
     "swapped": "La fecha Desde era posterior a la fecha Hasta, así que las invertimos.",
-    "dateNote": "La fecha del registro es el día en que marcaste la vacante como postulada en tu seguimiento. Si la marcaste días después de postular, el registro muestra el día en que la marcaste.",
+    "dateNote": "La fecha del registro es el día en que marcaste la vacante como postulada en tu seguimiento. Si la marcaste días después de postular, el registro muestra el día en que la marcaste. Una vacante que pasaste directo a una etapa posterior, como una entrevista, recibe el día en que la pasaste.",
     "nameShown": "Nombre en el registro: {name}",
     "nameMissing": "Tu cuenta no tiene nombre. El registro sale con una línea en blanco para que lo escribas a mano.",
     "leftOut": "{count, plural, =1 {# vacante de tu seguimiento no tiene fecha de postulación, así que no sale en este registro.} other {# vacantes de tu seguimiento no tienen fecha de postulación, así que no salen en este registro.}} Una vacante recibe fecha cuando la marcas como postulada.",
@@ -122,7 +122,7 @@
       "other": "Otra"
     },
     "ownRecord": "Este es el registro personal de quien busca empleo, tal como lo llevó en Steel Man Resumes.",
-    "dateMeaning": "“Fecha en que se marcó como postulada” es el día en que quien busca empleo marcó la vacante como postulada en el seguimiento de postulaciones de Steel Man Resumes.",
+    "dateMeaning": "“Fecha en que se marcó como postulada” es el día en que quien busca empleo marcó la vacante como postulada, o la pasó a una etapa posterior, en el seguimiento de postulaciones de Steel Man Resumes.",
     "signature": "Firma de quien busca empleo",
     "signDate": "Fecha"
   },
