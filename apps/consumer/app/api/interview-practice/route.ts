@@ -1,3 +1,4 @@
+import { panelInstruction, seats } from "@/lib/interview-panel";
 import { loadVoiceWork } from "@/lib/voice-work-context";
 import { loadApplicationContext } from "@/lib/application-context";
 import { formatResumeDownload } from "@/components/resume/resumeModel";
@@ -93,11 +94,13 @@ async function handlePost(request: Request) {
       NextResponse.json(practiceSession ? { ...(payload as Record<string, unknown>), practiceSession } : payload);
 
     const isDisclosure =
-      config.interviewType === "disclosure" || config.includeDisclosure;
+      config.interviewType === "disclosure" || (config.interviewType !== "panel" && config.includeDisclosure);
     // Wrap up (feedback scorecard) either after enough exchanges, OR when the user
     // clicks "End" with at least one real answer on the board (F13 -- ending must
     // never dump them back to setup empty-handed).
-    const shouldWrapUp = exchangeCount >= 5 || endInterview === true;
+    const panel = config.interviewType === "panel";
+    const answers = messages.filter((m: {role: string}) => m.role === "user").length;
+    const shouldWrapUp = endInterview === true || (panel ? answers >= seats.length : exchangeCount >= 5);
 
     // Build candidate context from Forge data
     let candidateBlock = "";
@@ -181,6 +184,7 @@ async function handlePost(request: Request) {
 You are a hiring manager conducting a job interview${sanitizedTargetRole ? ` for a ${sanitizedTargetRole} position` : ""}.
 
 INTERVIEW STYLE: ${sanitizedInterviewType}
+${panel ? panelInstruction(answers) : ""}
 ${config.interviewType === "behavioral" ? "Ask STAR-method questions (Situation, Task, Action, Result). Press for specifics." : ""}
 ${config.interviewType === "industry" ? `Ask questions specific to the ${sanitizedTargetRole || "target"} field. Include technical and situational questions.` : ""}
 
@@ -200,11 +204,12 @@ ${isDisclosure ? `DISCLOSURE ELEMENT:
     if (shouldWrapUp) {
       // Generate feedback instead of continuing
       systemPrompt = `You were conducting a mock job interview${sanitizedTargetRole ? ` for a ${sanitizedTargetRole} position` : ""}.
-${isDisclosure ? "The interview included a criminal record disclosure element." : ""}
+${isDisclosure ? "Disclosure practice was enabled. Mention it only if the candidate actually discussed it. Otherwise return null for disclosure_notes." : ""}
 ${candidateBlock}${applicationBlock}
 
 The interview is now over. Review the entire conversation and provide:
-1. A brief closing statement as the interviewer (1-2 sentences) inside the JSON closing field.
+1. A brief closing statement as the interviewer inside the JSON closing field.
+${panel ? panelInstruction(seats.length) : ""}
 2. Then break character and provide structured feedback inside the same JSON object. Do not ask another interview question.
 
 Return JSON:
@@ -224,7 +229,7 @@ Return JSON:
 
 RULES:
 - Be specific. Reference actual things they said
-- Focus on communication skills: confidence, clarity, brevity, pivot to strengths
+- Quote one relevant detail and name the follow-up it supports. Assess the answer, never appearance, accent, personality, confidence or pauses.
 - ACCOUNTABILITY CHECK: when the candidate has acknowledged their own conduct, help them explain their role plainly. Ask for missing details about what they did or learned; never supply them. A phrase such as "they charged me with" alone does not establish blame shifting. Never turn a disputed or unknown event into an admission. Do not score choosing not to disclose as failure. Comment only on what this practice actually shows.
 - For better_answers, model 1-2 stronger responses built from their real resume, in their own voice. Show them what good sounds like
 - Use only facts the candidate supplied in the transcript or resume. The job posting describes the employer's needs, not the candidate's experience. Never add tools, duties, frequency, numbers, results, feelings, motives or lessons they did not give. Respect explicit negatives, such as never operating a forklift. If a specific story or result is missing, ask for that detail in improvements and keep better_answers empty when a stronger answer would require inventing it. A short practice only supports limited feedback; say so.
@@ -270,7 +275,7 @@ RULES:
           ...(practiceSession ? { practiceSession } : {}),
         }, { status: 502 });
       }
-      let feedback = parsed.feedback;
+      let feedback = panel ? { ...parsed.feedback, disclosure_notes: null } : parsed.feedback;
       if (feedback.better_answers?.length) {
         const sourceText = [
           typeof resume?.text === "string" ? resume.text : "",

@@ -96,7 +96,7 @@ export const CRM_TOUR_BEATS: readonly CrmBeat[] = [
   {
     id: 'today-sorted', group: 'today', href: '/dashboard/today', minFound: 1, targets: [['crm-today-reasons', 'crm-today-header']],
     title: 'Your day, already sorted',
-    body: 'Everyone on your list who needs you, under the reason why: an interview coming up, a reply waiting, a referral past due, someone gone quiet.',
+    body: 'Pick one follow-up due today. Check the reason before you make the call.',
     example: ['Interviews coming up: Alma, Thursday at 10', 'Referrals past due: Sam, the food bank, 3 days', 'Gone quiet: Dee, last active 16 days ago'],
   },
   {
