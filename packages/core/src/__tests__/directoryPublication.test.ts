@@ -68,7 +68,7 @@ test('employer search: a typed city ranks first inside the query, before the lim
  assert.match(publishedEmployerSql({state:'MI',city:'  '}).sql,/ORDER BY band,state,name,id/);
 });
 
-test('only official facility sources can replace a shared facility website',()=>{
+test('only official facility or roster sources can replace a shared facility website',()=>{
   const choose=(website:string|null,source_url:string)=>{
     const row={website,source_url,band:'B',version:'fixture'} as PublishedResource
     const out=publicResourceRow(row)
@@ -78,7 +78,8 @@ test('only official facility sources can replace a shared facility website',()=>
   }
   const shared = 'https://www.va.gov/example-vet-center/'
   const valid = ['https://www.va.gov/local-vet-center/', 'https://www.va.gov/local-health-care/locations/test-clinic/',
-    'https://www.va.gov/local-health-care-va/locations/test-clinic/']
+    'https://www.va.gov/local-health-care-va/locations/test-clinic/',
+    'https://www.va.gov/local-health-care/locations/', 'https://www.va.gov/great-falls-vet-center/locations/']
   for (const url of valid) {
     assert.equal(choose(shared,url),url)
     assert.equal(choose('https://example.org/',url),'https://example.org/')
@@ -87,7 +88,9 @@ test('only official facility sources can replace a shared facility website',()=>
   for (const url of ['http://www.va.gov/local-vet-center/','https://va.gov/local-vet-center/',
     'https://www.va.gov@invalid.test/local-vet-center/','https://www.va.gov.invalid.test/local-vet-center/',
     'https://www.va.gov/local-vet-center/?next=x','https://www.va.gov/local-vet-center/#token',
-    'https://www.va.gov/local-health-care/locations/','https://www.va.gov/local-health-care/locations/../',
+    'https://www.va.gov/local-health-care/locations','https://www.va.gov/local-health-care/locations/../',
+    'https://www.va.gov/local-health-care/locations/?next=x','https://www.va.gov/local-vet-center/locations/',
+    'https://www.va.gov/great-falls-vet-center/locations/extra/','https://www.va.gov/unknown/locations/',
     'https://www.va.gov/local-health-care/locations/a/extra/','https://www.va.gov/find-locations/',
     'https://www.va.gov/local-health-care/locations/%2F','javascript:alert(1)']) assert.equal(choose(shared,url),shared)
 })

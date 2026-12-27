@@ -82,10 +82,11 @@ export function resolvePublishedEmployerAlias(source:string,externalId:string){
  const rows=await query<{id:string|null}>('SELECT public.resolve_employer_publication_alias($1,$2) AS id',[source,externalId]);return rows[0]?.id??null;});
 }
 export const RESOURCE_FIELDS=RESOURCE_BAND_FIELDS;
-// A shared VA website may point to a different facility. Only prefer another official facility page.
+// A shared VA website may point to a different facility. Only prefer an official facility or regional roster.
 const facility = /^https:\/\/www\.va\.gov\/(?:[a-z0-9]+(?:-[a-z0-9]+)*-health-care(?:-va)?\/locations\/[a-z0-9]+(?:-[a-z0-9]+)*|[a-z0-9]+(?:-[a-z0-9]+)*-vet-center)\/?$/;
+const roster = /^https:\/\/www\.va\.gov\/(?:[a-z0-9]+(?:-[a-z0-9]+)*-health-care(?:-va)?|great-falls-vet-center)\/locations\/$/;
 export function publicResourceRow(r:PublishedResource):PublishedResource {
- return r.website && facility.test(r.website) && facility.test(r.source_url) ? {...r,website:r.source_url} : r;
+ return r.website && facility.test(r.website) && (facility.test(r.source_url) || roster.test(r.source_url)) ? {...r,website:r.source_url} : r;
 }
 /** Resources for a place. bands defaults to ['A'] (the checked publication); 'B' and 'C' add the listed and found layers, best first. */
 export function searchVerifiedResources(opts:ResourcePlaceQuery&{bands?:readonly ResourceBand[];page?:number|null;pageSize?:number|null}) {
