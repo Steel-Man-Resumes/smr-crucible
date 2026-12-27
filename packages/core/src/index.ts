@@ -67,6 +67,7 @@ export * from './orgCode';
 export * from './systemHealth';
 export * from './employer';
 export * from './publicNote';
+export * from './resourceCheckEvidence';
 export * from './resourceDirectory';
 export * from './hiddenEmployers';
 export * from './currentBlock';
