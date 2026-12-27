@@ -82,17 +82,22 @@ export function resolvePublishedEmployerAlias(source:string,externalId:string){
  const rows=await query<{id:string|null}>('SELECT public.resolve_employer_publication_alias($1,$2) AS id',[source,externalId]);return rows[0]?.id??null;});
 }
 export const RESOURCE_FIELDS=RESOURCE_BAND_FIELDS;
+// A shared VA website may point to a different facility. Only prefer another official facility page.
+const facility = /^https:\/\/www\.va\.gov\/(?:[a-z0-9]+(?:-[a-z0-9]+)*-health-care(?:-va)?\/locations\/[a-z0-9]+(?:-[a-z0-9]+)*|[a-z0-9]+(?:-[a-z0-9]+)*-vet-center)\/?$/;
+export function publicResourceRow(r:PublishedResource):PublishedResource {
+ return r.website && facility.test(r.website) && facility.test(r.source_url) ? {...r,website:r.source_url} : r;
+}
 /** Resources for a place. bands defaults to ['A'] (the checked publication); 'B' and 'C' add the listed and found layers, best first. */
 export function searchVerifiedResources(opts:ResourcePlaceQuery&{bands?:readonly ResourceBand[];page?:number|null;pageSize?:number|null}) {
  return publicationRead<PublishedResource[]>([],async()=>{
  const {sql,params}=resourceBandSql(opts);if(!(params[0] as string[]).length)return [];
- return query<PublishedResource>(sql,params);
+ return (await query<PublishedResource>(sql,params)).map(publicResourceRow);
  });
 }
 /** Band list from a query string ("ABC", "A,B"); anything else means A only. */
 export const publicationBands=parseBands;
 export function getVerifiedResource(id:string,bands:readonly ResourceBand[]=['A','B','C']) {
- return publicationRead<PublishedResource|null>(null,async()=>{if(!isPublicationId(id))return null;const rows=await query<PublishedResource>(`SELECT ${RESOURCE_FIELDS} FROM resource_band_publication_v WHERE service_id=$1::uuid AND band=ANY($2::text[])`,[id,[...bands]]);return rows[0]??null;});
+ return publicationRead<PublishedResource|null>(null,async()=>{if(!isPublicationId(id))return null;const rows=await query<PublishedResource>(`SELECT ${RESOURCE_FIELDS} FROM resource_band_publication_v WHERE service_id=$1::uuid AND band=ANY($2::text[])`,[id,[...bands]]);return rows[0]?publicResourceRow(rows[0]):null;});
 }
 /** Aggregate standing of the resource map: services per state per band. No identities, no bulk export. */
 export function getResourceCoverageSummary(){

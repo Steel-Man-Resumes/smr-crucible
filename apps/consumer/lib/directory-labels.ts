@@ -8,3 +8,9 @@ export function resourceEvidenceLabel(band: unknown, date?: string | null, reaso
 export function employerEvidenceLabel(band: unknown) {
   return band === "A" ? "Hires people with records" : band === "B" ? "Reported hiring evidence" : "Evidence needs checking";
 }
+
+/** Keep a complete US number's extension on screen for the caller to enter after pickup. */
+export function resourcePhoneHref(phone: string): string {
+  const separate = /^((?:\+?1[ .-]?)?(?:\(\d{3}\)|\d{3})[ .-]?\d{3}[ .-]?\d{4})\s*(?:x|ext\.?|extension)\s*\d{1,6}$/i.exec(phone.trim())
+  return 'tel:' + (separate?.[1] ?? phone).replace(/[^\d+]/g, '')
+}
