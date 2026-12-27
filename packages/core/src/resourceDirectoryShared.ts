@@ -176,7 +176,7 @@ export function resourceAppSql(opts: ResourcePlaceQuery): { sql: string; params:
 /**
  * A  exactly the checked publication (resource_public_v): review passed, fresh, high or medium.
  * B  a dated public source but no passed review yet (partial, unverifiable, or T1 awaiting a name).
- * C  dataset-only, low confidence, or a check that lapsed within 90 days.
+ * C  dataset-only, low confidence, or a lapsed check. Migration 114 keeps dated leads in C.
  * Best first, always; a seeker is never handed C above A.
  */
 export const RESOURCE_BANDS = ["A", "B", "C"] as const;

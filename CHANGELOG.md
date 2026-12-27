@@ -1,3 +1,7 @@
+## 2026-12-27: Dated local help listings (local, unreleased)
+
+- An otherwise eligible service with a lapsed check stays in band C after 90 days. The original check date remains visible. This does not renew any checks or change withdrawals, closed services, employers or the checked list.
+
 ## 2026-12-08: A job moved straight to an interview gets an applied date (local, unreleased)
 
 - A saved job moved straight to a later stage ("I got an interview", heard back, or an offer) now gets the day it was moved as its applied date, unless it already has one. Before, it never got a date, so it was left off the printed job search record and the tracker had no way to add one. Moving a job to a later stage never moves a date it already has.
