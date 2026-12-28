@@ -7,7 +7,7 @@
  * in the resource directory. Simple, fast, welcoming.
  */
 
-import { useState } from "react";
+import { useId, useState } from "react";
 import Link from "next/link";
 import { TurnstileWidget } from "@/components/TurnstileWidget";
 import { TBtn } from "@crucible/consumer-ui";
@@ -142,10 +142,12 @@ export default function GetListedPage() {
 
           {/* Category */}
           <div>
-            <label className="text-sm font-medium text-t-white block mb-1">
+            <label htmlFor="listing-category" className="text-sm font-medium text-t-white block mb-1">
               {t("category")} <span className="text-t-red">*</span>
             </label>
             <select
+              id="listing-category"
+              required
               value={form.category}
               onChange={(e) => update("category", e.target.value)}
               className="w-full px-4 py-3 border border-t-line text-base bg-t-panel text-t-white focus:border-t-amber focus:outline-none min-h-touch"
@@ -186,11 +188,13 @@ export default function GetListedPage() {
 
           {/* Description */}
           <div>
-            <label className="text-sm font-medium text-t-white block mb-1">
+            <label htmlFor="listing-description" className="text-sm font-medium text-t-white block mb-1">
               {t("description")}{" "}
               <span className="text-t-red">*</span>
             </label>
             <textarea
+              id="listing-description"
+              required
               value={form.description}
               onChange={(e) => update("description", e.target.value)}
               placeholder={t("descriptionPlaceholder")}
@@ -226,7 +230,7 @@ export default function GetListedPage() {
 
           {/* Errors */}
           {errors.length > 0 && (
-            <div className="bg-t-panel p-4 border border-t-red">
+            <div role="alert" className="bg-t-panel p-4 border border-t-red">
               <ul className="text-sm text-t-red space-y-1">
                 {errors.map((e, i) => (
                   <li key={i}>{e}</li>
@@ -269,12 +273,15 @@ function Field({
   placeholder?: string;
   type?: string;
 }) {
+  const id = useId();
   return (
     <div>
-      <label className="text-sm font-medium text-t-white block mb-1">
+      <label htmlFor={id} className="text-sm font-medium text-t-white block mb-1">
         {label} {required && <span className="text-t-red">*</span>}
       </label>
       <input
+        id={id}
+        required={required}
         type={type}
         value={value}
         onChange={(e) => onChange(e.target.value)}
