@@ -17,7 +17,7 @@ import { useTranslations } from "next-intl";
 import { readCoverageReceipt, type CoverageReceipt } from "@/lib/coverage-receipt";
 import { deepLinkCategory, deepLinkSearchPlace } from "@/lib/support-deep-link";
 import { parsePlace } from "@/lib/support-location";
-import { resourceEvidenceLabel } from "@/lib/directory-labels";
+import { resourceEvidenceLabel, resourcePhoneHref } from "@/lib/directory-labels";
 import { useServerText } from "@/components/ServerTextProvider";
 import { SavedResources } from "./SavedResources";
 
@@ -305,7 +305,7 @@ export function SupportSearch({ initialLocation = "", barriers = [] }: { initial
                     {r.phone && (
                       <p>
                         {t("callLabel")}{" "}
-                        <a href={`tel:${r.phone.replace(/[^\d+]/g, "")}`} className="text-t-steel underline">
+                        <a href={resourcePhoneHref(r.phone)} className="text-t-steel underline">
                           {r.phone}
                         </a>
                       </p>
