@@ -111,7 +111,7 @@ function AccessPageInner() {
   }, []);
 
   return (
-    <main className="min-h-screen bg-t-bg font-body">
+    <main className="entry-page min-h-screen bg-t-bg font-body">
       <header className="border-b border-t-line bg-white">
         <div className="mx-auto flex min-h-[76px] max-w-6xl items-center justify-between gap-4 px-5 sm:px-7">
           <SteelManBrand visibleName href="https://steelmanresumes.com" />

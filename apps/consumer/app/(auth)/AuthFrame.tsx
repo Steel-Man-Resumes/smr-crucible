@@ -11,7 +11,7 @@ import { usePathname } from "next/navigation";
 export function AuthFrame({ header, children }: { header: ReactNode; children: ReactNode }) {
   const dark = usePathname() === "/login";
   return (
-    <div className={`refinery-app min-h-screen bg-t-bg${dark ? " forge-workshop" : ""}`}>
+    <div className={`entry-page refinery-app min-h-screen bg-t-bg${dark ? " forge-workshop" : ""}`}>
       <header
         className={`border-b border-t-line ${
           dark ? "bg-t-bg [&_img]:brightness-0 [&_img]:invert" : "bg-white"

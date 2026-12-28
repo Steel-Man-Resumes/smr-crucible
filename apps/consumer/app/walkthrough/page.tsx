@@ -263,7 +263,7 @@ export default function WalkthroughPage() {
           </a>
         </div>
       </header>
-      <main>
+      <main className="entry-page">
 
       {/* Guided tour */}
       <section id="tour" data-chapter="tour" className="scroll-mt-16 px-3 pb-14 pt-4 sm:px-6 sm:pb-20 sm:pt-6">

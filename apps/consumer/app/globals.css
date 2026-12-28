@@ -238,3 +238,22 @@ html.reduce-motion *::after {
   animation-iteration-count: 1 !important;
   transition-duration: 0.01ms !important;
 }
+
+/* Entry controls need a light edge on dark panels and a dark edge on white. */
+:is(.entry-page, [data-entry]) :focus-visible {
+  outline: 3px solid #795212;
+  outline-offset: 2px;
+  box-shadow: 0 0 0 2px white;
+  scroll-margin-block: 6rem;
+}
+@media (max-width: 480px) {
+  :is(.entry-page, [data-entry]) { overflow-wrap: anywhere; }
+  :is(.entry-page, [data-entry]) :is(div, section, article, label, span, a, form, fieldset) { min-width: 0; }
+  :is(.entry-page, [data-entry]) :is(input, select, textarea, button, a, img) { max-width: 100%; }
+  :is(.entry-page, [data-entry]) :is(button, a, label) { white-space: normal; }
+  :is(.entry-page header, header[data-entry]) > div.flex {
+    height: auto;
+    min-height: 68px;
+    flex-wrap: wrap;
+  }
+}
