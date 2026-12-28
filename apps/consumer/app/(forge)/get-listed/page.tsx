@@ -143,7 +143,7 @@ export default function GetListedPage() {
           {/* Category */}
           <div>
             <label htmlFor="listing-category" className="text-sm font-medium text-t-white block mb-1">
-              {t("category")} <span className="text-t-red">*</span>
+              {t("category")} <span className="text-t-white">*</span>
             </label>
             <select
               id="listing-category"
@@ -190,7 +190,7 @@ export default function GetListedPage() {
           <div>
             <label htmlFor="listing-description" className="text-sm font-medium text-t-white block mb-1">
               {t("description")}{" "}
-              <span className="text-t-red">*</span>
+              <span className="text-t-white">*</span>
             </label>
             <textarea
               id="listing-description"
@@ -231,7 +231,7 @@ export default function GetListedPage() {
           {/* Errors */}
           {errors.length > 0 && (
             <div role="alert" className="bg-t-panel p-4 border border-t-red">
-              <ul className="text-sm text-t-red space-y-1">
+              <ul className="text-sm text-t-white space-y-1">
                 {errors.map((e, i) => (
                   <li key={i}>{e}</li>
                 ))}
@@ -277,7 +277,7 @@ function Field({
   return (
     <div>
       <label htmlFor={id} className="text-sm font-medium text-t-white block mb-1">
-        {label} {required && <span className="text-t-red">*</span>}
+        {label} {required && <span className="text-t-white">*</span>}
       </label>
       <input
         id={id}
