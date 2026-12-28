@@ -502,7 +502,6 @@ export default function WalkthroughPage() {
       {open && (
         <dialog
           ref={viewer}
-          onCancel={() => setOpen(null)}
           aria-label={open.alt}
           className="fixed inset-0 m-0 h-full max-h-none w-full max-w-none open:flex items-center justify-center bg-black/85 p-3 sm:p-8"
           onClick={() => viewer.current?.close()}
@@ -513,7 +512,6 @@ export default function WalkthroughPage() {
             onClick={() => viewer.current?.close()}
             className="absolute right-3 top-3 rounded-[5px] border border-white/30 bg-black/60 p-2 text-white hover:bg-white hover:text-black"
             aria-label="Close"
-            autoFocus
           >
             <X size={18} aria-hidden="true" />
           </button>
