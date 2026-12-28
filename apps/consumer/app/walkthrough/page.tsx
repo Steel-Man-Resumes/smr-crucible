@@ -217,11 +217,12 @@ export default function WalkthroughPage() {
     return () => io.disconnect();
   }, []);
 
+  const viewer = useRef<HTMLDialogElement>(null);
   useEffect(() => {
-    if (!open) return;
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setOpen(null);
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
+    const dialog = viewer.current;
+    if (!open || !dialog) return;
+    dialog.showModal();
+    return () => dialog.close();
   }, [open]);
 
   const shot = (src: string, alt: string, note: string): Shot => ({ src: `/walkthrough/${src}.webp`, alt, note });
@@ -499,16 +500,17 @@ export default function WalkthroughPage() {
 
       {/* Lightbox */}
       {open && (
-        <div
-          role="dialog"
-          aria-modal="true"
+        <dialog
+          ref={viewer}
+          onCancel={() => setOpen(null)}
           aria-label={open.alt}
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 p-3 sm:p-8"
-          onClick={() => setOpen(null)}
+          className="fixed inset-0 m-0 h-full max-h-none w-full max-w-none open:flex items-center justify-center bg-black/85 p-3 sm:p-8"
+          onClick={() => viewer.current?.close()}
+          onClose={() => setOpen(null)}
         >
           <button
             type="button"
-            onClick={() => setOpen(null)}
+            onClick={() => viewer.current?.close()}
             className="absolute right-3 top-3 rounded-[5px] border border-white/30 bg-black/60 p-2 text-white hover:bg-white hover:text-black"
             aria-label="Close"
             autoFocus
@@ -520,7 +522,7 @@ export default function WalkthroughPage() {
             <img src={open.src} alt={open.alt} className="mx-auto block h-auto max-w-full rounded-md" />
             <figcaption className="mt-2 text-center text-sm text-[#b9b2a0]">{open.alt}</figcaption>
           </figure>
-        </div>
+        </dialog>
       )}
 
       <style jsx global>{`
