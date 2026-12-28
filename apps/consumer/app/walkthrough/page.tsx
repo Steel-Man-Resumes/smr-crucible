@@ -238,7 +238,7 @@ export default function WalkthroughPage() {
             href={`${SITE}/how-it-works`}
             className="inline-flex shrink-0 items-center gap-1.5 rounded-[5px] border border-white/20 px-2.5 py-1.5 text-xs font-medium transition-colors hover:bg-white hover:text-black"
           >
-            <ArrowLeft size={14} aria-hidden="true" /> <span className="hidden sm:inline">Steel Man</span>
+            <ArrowLeft size={14} aria-hidden="true" /> <span className="sr-only sm:not-sr-only">Steel Man</span>
           </a>
           <nav aria-label="Chapters" className="wt-noscroll flex min-w-0 flex-1 gap-1 overflow-x-auto">
             {CHAPTERS.map((c, i) => (
@@ -262,6 +262,7 @@ export default function WalkthroughPage() {
           </a>
         </div>
       </header>
+      <main>
 
       {/* Guided tour */}
       <section id="tour" data-chapter="tour" className="scroll-mt-16 px-3 pb-14 pt-4 sm:px-6 sm:pb-20 sm:pt-6">
@@ -493,6 +494,8 @@ export default function WalkthroughPage() {
           </div>
         </Reveal>
       </section>
+
+      </main>
 
       {/* Lightbox */}
       {open && (

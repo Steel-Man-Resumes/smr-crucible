@@ -615,7 +615,7 @@ export function TourPlayer() {
         <button type="button" onClick={() => go(i - 1)} disabled={i === 0} aria-label="Previous" className="rounded-[5px] border border-white/20 p-2 text-[#e6e0d0] hover:bg-white/10 disabled:opacity-30">
           <ChevronLeft size={18} aria-hidden="true" />
         </button>
-        <button type="button" disabled={reduced} onClick={toggle} aria-label={last && !playing ? "Replay" : playing ? "Pause" : "Play"} className="inline-flex items-center gap-2 rounded-[5px] bg-[#dbc173] px-3 py-2 text-sm font-semibold text-[#121110] hover:bg-[#f0dda0]">
+        <button type="button" disabled={reduced} onClick={toggle} aria-label={reduced ? "Still view" : last && !playing ? "Replay" : playing ? "Pause" : "Play"} className="inline-flex items-center gap-2 rounded-[5px] bg-[#dbc173] px-3 py-2 text-sm font-semibold text-[#121110] hover:bg-[#f0dda0]">
           {last && !playing ? <RotateCcw size={16} aria-hidden="true" /> : playing ? <Pause size={16} aria-hidden="true" /> : <Play size={16} aria-hidden="true" />}
           <span className="hidden sm:inline">{reduced ? "Still view" : last && !playing ? "Replay" : playing ? "Pause" : "Play"}</span>
         </button>
