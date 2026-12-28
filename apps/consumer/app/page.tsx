@@ -40,7 +40,7 @@ export default async function ProductHome() {
     <main className="min-h-screen bg-t-bg">
       <header className="border-b border-[#30332e] bg-[#10110f] text-[#ece7d9]">
         <div className="mx-auto flex min-h-[76px] max-w-6xl items-center justify-between gap-4 px-5 sm:px-7">
-          <SteelManBrand inverse href="https://steelmanresumes.com" />
+          <SteelManBrand visibleName inverse href="https://steelmanresumes.com" />
           <span className="hidden items-center gap-2 text-[10px] text-[#aeb5ad] sm:flex">
             <ShieldCheck size={15} aria-hidden="true" />
             {t("freeTools")}

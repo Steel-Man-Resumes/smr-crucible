@@ -18,6 +18,7 @@ const PRODUCT = {
 } as const;
 
 interface BrandProps {
+  visibleName?: boolean;
   compact?: boolean;
   inverse?: boolean;
   href?: string;
@@ -25,7 +26,7 @@ interface BrandProps {
 }
 
 /** `tagline` null hides the small line (staff screens are not a career report). */
-export function SteelManBrand({ compact = false, inverse = false, href = "/", className = "", tagline }: BrandProps & { tagline?: string | null }) {
+export function SteelManBrand({ visibleName, compact = false, inverse = false, href = "/", className = "", tagline }: BrandProps & { tagline?: string | null }) {
   const t = useTranslations("refineryShell.brand");
   const line = tagline === undefined ? t("tagline") : tagline;
   const content = (
@@ -48,7 +49,7 @@ export function SteelManBrand({ compact = false, inverse = false, href = "/", cl
     </span>
   );
 
-  return href ? <Link href={href} aria-label="Steel Man Resumes">{content}</Link> : content;
+  return href ? <Link href={href} aria-label={visibleName && !compact ? undefined : "Steel Man Resumes"}>{content}</Link> : content;
 }
 
 export function ProductBrand({ product, compact = false, href, className = "" }: BrandProps & { product: ProductName }) {
@@ -66,11 +67,11 @@ export function ProductBrand({ product, compact = false, href, className = "" }:
   return href ? <Link href={href} aria-label={item.label}>{content}</Link> : content;
 }
 
-export function ProductFamilyBrand({ product, productHref, className = "", tagline }: { product: ProductName; productHref?: string; className?: string; tagline?: string | null }) {
+export function ProductFamilyBrand({ visibleName, product, productHref, className = "", tagline }: { visibleName?: boolean; product: ProductName; productHref?: string; className?: string; tagline?: string | null }) {
   return (
     <div className={`flex min-w-0 items-center gap-3 ${className}`}>
       <span className="sm:hidden"><SteelManBrand compact /></span>
-      <span className="hidden sm:inline-flex"><SteelManBrand tagline={tagline} /></span>
+      <span className="hidden sm:inline-flex"><SteelManBrand visibleName={visibleName} tagline={tagline} /></span>
       <span className="h-9 w-px bg-t-line" aria-hidden="true" />
       <ProductBrand product={product} href={productHref} />
     </div>

@@ -107,7 +107,7 @@ function ForgeFrame({ children, quietProp }: { children: ReactNode; quietProp: b
         {/* Workshop tape: the brass strip from the SMR site */}
         <div className="h-1 bg-ws-amber" aria-hidden="true" />
         <div className="mx-auto flex min-h-[68px] max-w-[1440px] items-center justify-between gap-3 px-4 sm:px-6">
-          <ProductFamilyBrand product="forge" productHref="/" className="py-1" />
+          <ProductFamilyBrand visibleName={authStatus === "unauthenticated"} product="forge" productHref="/" className="py-1" />
           <div className="flex items-center gap-2 sm:gap-4">
             {chrome.privateNote && (
               <span className="hidden items-center gap-1.5 font-term text-[10px] text-t-bone-dim lg:flex">
