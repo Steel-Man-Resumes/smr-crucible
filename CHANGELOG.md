@@ -1,4 +1,4 @@
-## 2026-12-27: Dated local help listings (local, unreleased)
+## 2026-12-28: Dated local help listings (local, unreleased)
 
 - An otherwise eligible service with a lapsed check stays in band C after 90 days. The original check date remains visible. This does not renew any checks or change withdrawals, closed services, employers or the checked list.
 
