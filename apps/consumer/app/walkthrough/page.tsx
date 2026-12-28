@@ -217,11 +217,12 @@ export default function WalkthroughPage() {
     return () => io.disconnect();
   }, []);
 
+  const viewer = useRef<HTMLDialogElement>(null);
   useEffect(() => {
-    if (!open) return;
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setOpen(null);
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
+    const dialog = viewer.current;
+    if (!open || !dialog) return;
+    dialog.showModal();
+    return () => dialog.close();
   }, [open]);
 
   const shot = (src: string, alt: string, note: string): Shot => ({ src: `/walkthrough/${src}.webp`, alt, note });
@@ -238,7 +239,7 @@ export default function WalkthroughPage() {
             href={`${SITE}/how-it-works`}
             className="inline-flex shrink-0 items-center gap-1.5 rounded-[5px] border border-white/20 px-2.5 py-1.5 text-xs font-medium transition-colors hover:bg-white hover:text-black"
           >
-            <ArrowLeft size={14} aria-hidden="true" /> <span className="hidden sm:inline">Steel Man</span>
+            <ArrowLeft size={14} aria-hidden="true" /> <span className="sr-only sm:not-sr-only">Steel Man</span>
           </a>
           <nav aria-label="Chapters" className="wt-noscroll flex min-w-0 flex-1 gap-1 overflow-x-auto">
             {CHAPTERS.map((c, i) => (
@@ -262,6 +263,7 @@ export default function WalkthroughPage() {
           </a>
         </div>
       </header>
+      <main className="entry-page">
 
       {/* Guided tour */}
       <section id="tour" data-chapter="tour" className="scroll-mt-16 px-3 pb-14 pt-4 sm:px-6 sm:pb-20 sm:pt-6">
@@ -494,21 +496,22 @@ export default function WalkthroughPage() {
         </Reveal>
       </section>
 
+      </main>
+
       {/* Lightbox */}
       {open && (
-        <div
-          role="dialog"
-          aria-modal="true"
+        <dialog
+          ref={viewer}
           aria-label={open.alt}
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 p-3 sm:p-8"
-          onClick={() => setOpen(null)}
+          className="fixed inset-0 m-0 h-full max-h-none w-full max-w-none open:flex items-center justify-center bg-black/85 p-3 sm:p-8"
+          onClick={() => viewer.current?.close()}
+          onClose={() => setOpen(null)}
         >
           <button
             type="button"
-            onClick={() => setOpen(null)}
+            onClick={() => viewer.current?.close()}
             className="absolute right-3 top-3 rounded-[5px] border border-white/30 bg-black/60 p-2 text-white hover:bg-white hover:text-black"
             aria-label="Close"
-            autoFocus
           >
             <X size={18} aria-hidden="true" />
           </button>
@@ -517,7 +520,7 @@ export default function WalkthroughPage() {
             <img src={open.src} alt={open.alt} className="mx-auto block h-auto max-w-full rounded-md" />
             <figcaption className="mt-2 text-center text-sm text-[#b9b2a0]">{open.alt}</figcaption>
           </figure>
-        </div>
+        </dialog>
       )}
 
       <style jsx global>{`

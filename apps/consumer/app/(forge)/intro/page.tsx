@@ -131,7 +131,7 @@ export default function IntroPage() {
           <div className="mt-4 space-y-3 text-sm">
             <p className="border-l-2 border-t-line pl-3 text-t-phos-dim"><span className="block text-xs font-bold uppercase text-t-phos">{t("oldLineLabel")}</span>{t("oldLine")}</p>
             <p className="border-l-2 border-t-amber pl-3 text-t-white"><span className="block text-xs font-bold uppercase text-t-amber-bright">{t("askLabel")}</span>{t("ask")}</p>
-            <p className="border-l-2 border-[#4f6b57] pl-3 text-t-white"><span className="block text-xs font-bold uppercase text-[#4f6b57]">{t("answerLabel")}</span>{t("answer")}</p>
+            <p className="border-l-2 border-[#4f6b57] pl-3 text-t-white"><span className="block text-xs font-bold uppercase text-t-phos">{t("answerLabel")}</span>{t("answer")}</p>
             <p className="border border-t-line bg-t-bg px-4 py-3 font-semibold text-t-white"><span className="mb-1 block text-xs font-bold uppercase text-t-amber-bright">{t("strongerLabel")}</span>{t("stronger")}</p>
           </div>
           <p className="mt-4 text-xs text-t-phos-dim">{t("exampleNote")}</p>

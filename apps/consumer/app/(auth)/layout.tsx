@@ -19,7 +19,7 @@ export default function AuthLayout({
     <AuthFrame
       header={
         <div className="mx-auto flex h-[72px] max-w-6xl items-center justify-between gap-4 px-4 sm:px-6">
-          <ProductFamilyBrand product="refinery" productHref="/login" />
+          <ProductFamilyBrand visibleName product="refinery" productHref="/login" />
         </div>
       }
     >

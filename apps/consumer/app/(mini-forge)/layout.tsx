@@ -27,7 +27,7 @@ export default function MiniForgeLayout({ children }: { children: ReactNode }) {
     <div className="min-h-screen bg-t-bg">
       <header className="border-b border-t-line bg-white px-4 py-3">
         <div className="mx-auto flex h-12 max-w-lg items-center">
-          <ProductFamilyBrand product="forge" />
+          <ProductFamilyBrand visibleName product="forge" />
         </div>
       </header>
       <main className="mx-auto max-w-lg px-4 py-8">{children}</main>

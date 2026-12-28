@@ -53,11 +53,12 @@ function ForgeProgress() {
 }
 
 function ForgeAssistant() {
+  const { status } = useSession();
   const { session } = useForgeSession();
   const pathname = usePathname();
 
   return (
-    <AssistantDrawer>
+    <AssistantDrawer useVisibleName={status === "unauthenticated"}>
       <AssistantChat
         context={{
           currentPage: getPageId(pathname),
@@ -103,11 +104,11 @@ function ForgeFrame({ children, quietProp }: { children: ReactNode; quietProp: b
       >
         {t("skipToContent")}
       </a>
-      <header className="sticky top-0 z-30 border-b border-ws-bg/15 bg-ws-bone">
+      <header data-entry={authStatus === "unauthenticated" || undefined} className="sticky top-0 z-30 border-b border-ws-bg/15 bg-ws-bone">
         {/* Workshop tape: the brass strip from the SMR site */}
         <div className="h-1 bg-ws-amber" aria-hidden="true" />
         <div className="mx-auto flex min-h-[68px] max-w-[1440px] items-center justify-between gap-3 px-4 sm:px-6">
-          <ProductFamilyBrand product="forge" productHref="/" className="py-1" />
+          <ProductFamilyBrand visibleName={authStatus === "unauthenticated"} product="forge" productHref="/" className="py-1" />
           <div className="flex items-center gap-2 sm:gap-4">
             {chrome.privateNote && (
               <span className="hidden items-center gap-1.5 font-term text-[10px] text-t-bone-dim lg:flex">
@@ -140,6 +141,7 @@ function ForgeFrame({ children, quietProp }: { children: ReactNode; quietProp: b
       {(FORGE_PUBLIC_PAGES as readonly string[]).includes(pathname) && <SignInNotice />}
       <main
         id="main"
+        data-entry={authStatus === "unauthenticated" || undefined}
         className={`min-h-[calc(100vh-72px)] bg-t-bg ${quiet ? "pb-8" : "pb-32 sm:pb-8"} ${
           workshop ? "forge-workshop forge-workshop--legacy-text" : ""
         }`}
