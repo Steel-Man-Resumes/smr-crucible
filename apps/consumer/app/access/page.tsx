@@ -223,7 +223,7 @@ function AccessPageInner() {
               {copied ? t("copied") : t("copySample")}
             </button>
           </div>
-          <pre className="mt-5 max-h-[360px] overflow-auto whitespace-pre-wrap rounded-[6px] border border-[#3b4039] bg-[#10110f] p-5 font-term text-xs leading-relaxed text-[#a7cf98]">{SAMPLE_RESUME}</pre>
+          <pre tabIndex={0} className="mt-5 max-h-[360px] overflow-auto whitespace-pre-wrap rounded-[6px] border border-[#3b4039] bg-[#10110f] p-5 font-term text-xs leading-relaxed text-[#a7cf98]">{SAMPLE_RESUME}</pre>
         </section>
 
         <section className="mt-14 grid gap-6 border-t border-t-line pt-10 lg:grid-cols-[1fr_auto] lg:items-center">
