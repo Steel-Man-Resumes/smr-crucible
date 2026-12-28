@@ -53,11 +53,12 @@ function ForgeProgress() {
 }
 
 function ForgeAssistant() {
+  const { status } = useSession();
   const { session } = useForgeSession();
   const pathname = usePathname();
 
   return (
-    <AssistantDrawer>
+    <AssistantDrawer useVisibleName={status === "unauthenticated"}>
       <AssistantChat
         context={{
           currentPage: getPageId(pathname),
