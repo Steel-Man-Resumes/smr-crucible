@@ -19,7 +19,7 @@ export function EvidenceScene({ id, time }: { id: EvidenceId; time: number }) {
   const appear = (at: number): CSSProperties => ({ opacity: p(time, at), transform: `translateY(${(1 - p(time, at)) * 16}px)` });
   const titles: Record<EvidenceId, string> = {
     "employer-proof": "Read the evidence.", "program-intro": "Beside the person.",
-    "program-today": "A reason to reach out.", "program-consent": "Their choice comes first.",
+    "program-today": "A reason to reach out.", "program-consent": "Read the sharing terms.",
     "program-outcome": "Put the outcome on file.", "program-proof": "Know what is counted.",
   };
   const org = (src: string, x: number, y: number, w: number, h: number, alt: string): Crop => ({ src, x, y, w, h, imageH: 1000, alt });
@@ -44,8 +44,8 @@ export function EvidenceScene({ id, time }: { id: EvidenceId; time: number }) {
         <div className="mt-14">
           <p className="mb-10 text-[38px] text-[#b9b2a0]" style={appear(1000)}>One item at a time.</p>
           <Excerpt time={time} at={1700} crop={org("org-15", 452, 301, 570, 34, "Applications: Shared. Resumes: Shared. Cover letters: Not shared.")} />
-          <p className="mt-14 max-w-[1050px] text-[40px] leading-snug text-[#f4efe2]" style={appear(3400)}>Staff never see disclosure plans<br />or interview answers.</p>
-          <div className="mt-9"><Excerpt time={time} at={4300} crop={org("org-14", 328, 735, 1210, 65, "The captured sharing notice: only what the person chose to share; never disclosure plans or interview answers.")} /></div>
+          <p className="mt-14 max-w-[1050px] text-[40px] leading-snug text-[#f4efe2]" style={appear(3400)}>Program sharing excludes disclosure text<br />and interview answers.</p>
+          <p className="mt-9 text-[32px]" style={appear(4300)}>Check program requirements separately from optional access.</p>
         </div>
       ) : id === "program-outcome" ? (
         <div className="mt-9 space-y-5">

@@ -137,9 +137,9 @@ export const STEPS: Step[] = [
 
   { chapter: "programs", scene: "program-intro", duration: 7500, title: "For programs: Crucible", body: "A staff workspace beside each person. This is the demo workspace with sample data." },
   { chapter: "programs", scene: "program-today", duration: 10500, title: "Today, sorted by why", body: "Interviews coming up, people gone quiet, people who never started." },
-  { chapter: "programs", scene: "program-consent", duration: 10500, title: "Consent first", body: "Staff see only what each person chose to share, one item at a time. Never disclosure plans or interview answers." },
+  { chapter: "programs", scene: "program-consent", duration: 10500, title: "Check access first", body: "Check required sharing and optional access. Activity can show without disclosure text or interview answers." },
   { chapter: "programs", scene: "program-outcome", duration: 10000, title: "Record the outcome", body: "A placement goes on file with the date and the employer, and the person can see it." },
-  { chapter: "programs", scene: "program-proof", duration: 10000, title: "Proof for funders", body: "Counted only over what participants agreed to share, and ready to download." },
+  { chapter: "programs", scene: "program-proof", duration: 10000, title: "Proof for funders", body: "Check which participants and dates the report covers before using a total." },
 
   { chapter: "programs", scene: "close", title: "Your next move", body: "Start with the work you know.", duration: 8000 },
 ];

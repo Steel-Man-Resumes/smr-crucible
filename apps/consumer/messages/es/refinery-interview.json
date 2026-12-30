@@ -277,7 +277,25 @@
   },
   "interview": {
     "toolName": "Práctica de entrevistas",
+    "mirror": {
+      "on": "Usar cámara",
+      "off": "Apagar cámara",
+      "privacy": "Opcional. Esta vista usa la cámara en este dispositivo. No se envía ni guarda el video. Puedes practicar sin cámara.",
+      "guide": "Usa el marco como guía. Este navegador no siempre puede comprobar el encuadre.",
+      "center": "Si quieres, ajusta la cámara para quedar en el centro.",
+      "closer": "Prueba acercar la cámara.",
+      "back": "Prueba alejar la cámara.",
+      "framed": "Estás dentro del marco.",
+      "unavailable": "Cámara no disponible. Puedes seguir sin ella.",
+      "coach": "Mostrar pistas de t.ROY",
+      "next": "Describe una acción que hiciste tú.",
+      "first": "Di qué tarea hiciste y cómo la aprendiste.",
+      "handoff": "¿Quién siguió con la tarea o quién te ayudó?",
+      "result": "¿Cómo supiste qué pasó después?",
+      "ask": "Piensa en una pregunta sobre el trabajo."
+    },
     "types": {
+      "panel": { "label": "Entrevista con panel", "description": "Una simulación con tres papeles y una sola voz. Practica con un gerente, un supervisor y un compañero." },
       "general": {
         "label": "Entrevista general",
         "description": "Preguntas comunes para cualquier puesto. Un buen punto de partida."
@@ -303,6 +321,8 @@
       "confidence": "hablar con confianza"
     },
     "opening": {
+      "panel": "Gerente. Piensa en una tarea que ya sabes hacer. ¿Cómo la aprendiste?",
+      "industry": "¿Qué herramienta o procedimiento de tu sector has usado y para qué?",
       "disclosure": "Gracias por venir hoy. Agradecemos tu interés en este puesto. ¿Por qué no empiezas contándome un poco de ti?",
       "behavioral": "¡Bienvenido! Voy a hacerte unas preguntas sobre tu experiencia anterior. Tómate tu tiempo con cada respuesta. Empecemos. Cuéntame de ti y qué te trajo aquí hoy.",
       "general": "Hola, gracias por tomarte el tiempo de entrevistarte con nosotros hoy. Empecemos. ¿Puedes contarme un poco de ti y por qué te interesa este puesto?"

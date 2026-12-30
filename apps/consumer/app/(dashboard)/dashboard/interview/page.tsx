@@ -14,6 +14,7 @@ import { useSearchParams } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
 import { useServerText } from "@/components/ServerTextProvider";
 import { CardSelect, GhostGuide } from "@crucible/consumer-ui";
+import { PracticeMirror } from "@/components/PracticeMirror";
 import { TierGate } from "@/components/TierGate";
 import { PremiumGate, usePremium } from "@/components/premium/PremiumGate";
 import { TEXT_PRACTICE_SESSIONS_PER_DAY, toolIsOpen } from "@/lib/premium";
@@ -115,7 +116,7 @@ async function recordInterviewPractice(record: PracticeRecord): Promise<boolean>
   }
 }
 
-const INTERVIEW_TYPE_IDS = ["general", "behavioral", "industry", "disclosure"] as const;
+const INTERVIEW_TYPE_IDS = ["general", "behavioral", "industry", "panel", "disclosure"] as const;
 
 export default function InterviewPracticePageWrapper() {
   const t = useTranslations("refineryInterview.interview");
@@ -412,6 +413,8 @@ function InterviewPracticePage() {
       ? t("opening.disclosure")
       : config.interviewType === "behavioral"
         ? t("opening.behavioral")
+        : config.interviewType === "industry" ? t("opening.industry")
+        : config.interviewType === "panel" ? t("opening.panel")
         : t("opening.general");
 
     if (applicationLoading || applicationFailed) return;
@@ -907,7 +910,7 @@ ${userNotes.trim() ? `<h2>Your Notes</h2><p>${esc(userNotes).replace(/\n/g, "<br
 
           {/* Disclosure toggle (for non-disclosure types) */}
           {config.interviewType &&
-            config.interviewType !== "disclosure" && (
+            config.interviewType !== "panel" && config.interviewType !== "disclosure" && (
               <label className="flex items-start gap-3 p-4 bg-t-panel border border-t-line cursor-pointer">
                 <input
                   type="checkbox"
@@ -970,6 +973,9 @@ ${userNotes.trim() ? `<h2>Your Notes</h2><p>${esc(userNotes).replace(/\n/g, "<br
 
   // --- Feedback ---
   if (step === "feedback" && feedback) {
+    const lastMessage = messages[messages.length - 1];
+    const closing = config.interviewType === "panel" && lastMessage?.role === "assistant"
+      ? lastMessage.content : null;
     return (
       <div className="max-w-2xl">
         <h1 className="text-2xl font-bold text-t-white mb-2">
@@ -978,6 +984,7 @@ ${userNotes.trim() ? `<h2>Your Notes</h2><p>${esc(userNotes).replace(/\n/g, "<br
         <p className="text-base text-t-phos-dim mb-6">
           {t("feedback.intro")}
         </p>
+        {closing && <p role="status" className="mb-5 border-l-2 border-t-amber pl-4 text-t-white">{closing}</p>}
 
         {voiceSaveWarning && <p role="alert" className="mb-4 text-sm text-t-amber-bright">{voiceSaveWarning}</p>}
         {/* Strengths */}
@@ -1135,7 +1142,7 @@ ${userNotes.trim() ? `<h2>Your Notes</h2><p>${esc(userNotes).replace(/\n/g, "<br
           </div>
           <div>
             <p className="text-t-white text-sm font-medium flex items-center gap-2">
-              {t("practice.hiringManager")}
+              {config.interviewType === "panel" ? t("types.panel.label") : t("practice.hiringManager")}
               <span className="w-2 h-2 bg-t-phos inline-block" />
             </p>
             <p className="text-t-phos-dim text-xs">
@@ -1760,6 +1767,7 @@ function VoicePracticePanel({
         </div>
       </div>
 
+      {status === "live" && !finishing && <PracticeMirror turns={captions} mode={voiceContextRef.current?.config?.interviewType} />}
       {saveWarning && <p role="alert" className="mt-3 text-sm text-t-amber-bright">{saveWarning}</p>}
       {reportError && (
         <div className="mt-4" role="alert">

@@ -277,7 +277,25 @@
   },
   "interview": {
     "toolName": "Interview Practice",
+    "mirror": {
+      "on": "Use camera",
+      "off": "Turn camera off",
+      "privacy": "Optional mirror. Video stays on this device. This feature sends and saves no video. You can practice without it.",
+      "guide": "Use the outline as a guide. Automatic framing may be unavailable in this browser.",
+      "center": "Try centering yourself in the frame.",
+      "closer": "Try moving the camera closer.",
+      "back": "Try moving the camera back.",
+      "framed": "You’re in frame.",
+      "unavailable": "Camera unavailable. You can keep practicing without it.",
+      "coach": "Show t.ROY practice cues",
+      "next": "Name one thing you did yourself.",
+      "first": "Name the task and how you learned it.",
+      "handoff": "Who took over next, or who helped you?",
+      "result": "How did you find out what happened next?",
+      "ask": "Think of one question you have about the work."
+    },
     "types": {
+      "panel": { "label": "Panel interview", "description": "Three roles, one simulated voice. Practice with a manager, a supervisor and a coworker." },
       "general": {
         "label": "General Interview",
         "description": "Common questions for any role. Good starting point."
@@ -303,6 +321,8 @@
       "confidence": "speaking with confidence"
     },
     "opening": {
+      "panel": "Hiring manager. Think of one task you know how to do. How did you learn it?",
+      "industry": "What tool or process have you used in this field, and what did you use it for?",
       "disclosure": "Thanks for coming in today. We appreciate your interest in this position. Why don't you start by telling me a little about yourself?",
       "behavioral": "Welcome! I'm going to ask you some questions about your past experiences. Take your time with each answer. Let's start. Tell me about yourself and what brought you here today.",
       "general": "Hi there, thanks for taking the time to interview with us today. Let's get started. Can you tell me a bit about yourself and why you're interested in this role?"

@@ -44,6 +44,7 @@ import { staffAnswerText, draftsAfterFinal, draftChoiceWithdrawn, STAFF_DRAFTS_W
 const FINISH_THE_ANSWER = "The button was refused; that is not the answer and nothing to correct. Answer my question in full from the results you already read in this conversation: who, the reason, the action to take. Call no tools. End with one clause saying I can open the person from People.";
 import { recordStepOn } from "@/lib/server-switch";
 import { NextResponse } from "next/server";
+import { learningNote } from "@/lib/learning-note";
 import { localeFromCookieHeader } from "@/i18n/locale";
 import { participantSpanishRule } from "@/lib/assistant-spanish-rule";
 import { streamText } from "ai";
@@ -372,6 +373,7 @@ export async function POST(request: Request) {
   const capabilities = assistantCapabilities(tools, { role: platformOwner ? "owner" : staffActor?.role ?? "participant", page: context.currentPage, signedIn: !!userId, hasCriminalRecord, extraPages: staffSkill ? [staffSkill] : [] });
   const baseSystemPrompt =
     (platformOwner ? OWNER_ASSISTANT_PROMPT : buildSystemPrompt(context)) +
+    learningNote(lastUserText(messages), !!staffActor) +
     skillsContext +
     (platformOwner || staffActor ? "" : selectedWorkPrompt(toolOptions.selectedWork ?? null)) +
     "\nCURRENT CAPABILITIES: " + JSON.stringify(capabilities) +

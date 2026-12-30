@@ -8,6 +8,7 @@
  * one copy means the two can never drift.
  */
 
+import { panelInstruction } from "./interview-panel";
 import type { VoiceWorkContext } from "./voice-work-context";
 import { sanitizeArray, sanitizeArrayOrEmpty, sanitizeForPrompt } from "./sanitize";
 
@@ -44,7 +45,7 @@ export function buildVoiceInstructions(body: VoiceSessionBody, work?: VoiceWorkC
   const strengths = sanitizeArray(forge.strengths, 6, 120);
   const narrative = sanitizeForPrompt(forge.narrative, 700);
   const includeDisclosure =
-    config.includeDisclosure || config.interviewType === "disclosure";
+    (config.includeDisclosure && config.interviewType !== "panel") || config.interviewType === "disclosure";
   // "" when there is no focus list (the normal case), so the guard below can
   // skip the line instead of telling the model the focus is "not specified".
   const focusAreas = sanitizeArrayOrEmpty(config.focusAreas, 4, 60);
@@ -53,6 +54,7 @@ export function buildVoiceInstructions(body: VoiceSessionBody, work?: VoiceWorkC
 
 Target role: ${targetRole}
 Interview type: ${interviewType}
+${config.interviewType === "panel" ? panelInstruction() : ""}
 Candidate skills: ${skills}
 Candidate strengths: ${strengths}
 Candidate context: ${narrative}
@@ -70,8 +72,8 @@ Rules:
 - Keep spoken turns short: 1-3 sentences.
 - Use natural follow-up questions based on the user's answer.
 - Be fair, direct, and realistic. Do not flatter.
-- After about 5 candidate answers, end the practice and give concise feedback.
-- Feedback should cover clarity, confidence, specificity, and next improvement.
+${config.interviewType === "panel" ? "- After exactly five candidate answers, use the panel closing before concise feedback." : "- After about 5 candidate answers, end the practice and give concise feedback."}
+- Give feedback on specific words the candidate used and one thing to try again. Never rate appearance, personality, confidence, accent or pauses.
 - Do not promise hiring outcomes or give legal advice.
 ${
   includeDisclosure
